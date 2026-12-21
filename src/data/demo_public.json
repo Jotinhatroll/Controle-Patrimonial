@@ -1,0 +1,5 @@
+[
+ {"id":"DEMO-001","patrimonio":"EX-001","nome":"FURADEIRA","categoria":"Ferramenta elétrica","marca":"Exemplo","obra":"Obra exemplo A","status":"Disponível","condicao":"Boa","observacao":"","valor":0},
+ {"id":"DEMO-002","patrimonio":"EX-002","nome":"ESCADA","categoria":"Equipamento","marca":"Exemplo","obra":"Obra exemplo A","status":"Em obra","condicao":"Regular","observacao":"Conferir identificação","valor":0},
+ {"id":"DEMO-003","patrimonio":"","nome":"MARTELO","categoria":"Ferramenta","marca":"","obra":"Obra exemplo B","status":"Disponível","condicao":"Boa","observacao":"","valor":0}
+]

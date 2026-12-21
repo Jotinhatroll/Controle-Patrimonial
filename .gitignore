@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.local
+
+*.zip
+.env.*
+!.env.example
+/importacao/
+/supabase/import_*.sql
+/src/data/patrimonio_praca_marista.json
