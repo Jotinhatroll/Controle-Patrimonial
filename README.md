@@ -1,0 +1,37 @@
+# Controle Patrimonial — v6.1.0 (distribuição para GitHub)
+
+Projeto completo em React + Vite + Supabase, com a mesma interface e funcionalidades da v6.1.0. Esta distribuição contém código-fonte, migrações, testes, workflow e uma base de demonstração sintética, mas **não** contém as planilhas e os dados patrimoniais reais do pacote privado original.
+
+## Executar
+Node.js 22 ou superior:
+```bash
+npm ci
+npm test
+npm run dev -- --host 0.0.0.0
+```
+
+## Publicar no GitHub Pages
+1. Preserve a estrutura de diretórios: `src/main.jsx`, `src/components/`, `public/`, `tests/`, `supabase/` e `.github/workflows/deploy.yml` devem estar na raiz correta do repositório.
+2. Em Settings → Pages, configure Source como GitHub Actions.
+3. O workflow compila, testa e publica a pasta `dist` quando houver commit em main. Também pode ser executado manualmente na aba Actions.
+
+### Usando Codespaces para transferir sem perder pastas
+Carregue somente o ZIP desta distribuição para a raiz do Codespaces. No terminal, a partir da raiz do repositório:
+```bash
+mkdir -p /tmp/controle-v61
+unzip -o Controle-Patrimonial-v6.1.0-GitHub.zip -d /tmp/controle-v61
+cp -a /tmp/controle-v61/Controle-Patrimonial/. .
+npm ci
+npm test
+npm run build
+```
+Confira o git status antes de fazer commit. Não adicione o ZIP, node_modules, dist, credenciais ou arquivos de importação reais. Se os arquivos reais já foram versionados, tornar o repositório privado e remover os dados dos commits anteriores são ações distintas; trate isso com o responsável pelos dados.
+
+## Supabase
+O modo local e o site sem configuração do banco usam apenas três exemplos sintéticos. Para utilização multiusuário:
+1. Faça backup e homologue em um banco de testes.
+2. Configure o schema e as migrações conforme docs/ATUALIZACAO_V6.1.md.
+3. Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` publicável em Settings → Secrets and variables → Actions → Variables. Use a chave pública, nunca service_role.
+4. Faça a importação **privadamente**, com os arquivos do pacote original e autorização da empresa. Não reimporte os dados se já existirem.
+
+Esta versão não possui vínculo de acesso por obra, integração ALMOB ou fluxo completo de execução de manutenção. O banco real precisa ser homologado.
