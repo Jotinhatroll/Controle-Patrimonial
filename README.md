@@ -35,3 +35,8 @@ O modo local e o site sem configuração do banco usam apenas três exemplos sin
 4. Faça a importação **privadamente**, com os arquivos do pacote original e autorização da empresa. Não reimporte os dados se já existirem.
 
 Esta versão não possui vínculo de acesso por obra, integração ALMOB ou fluxo completo de execução de manutenção. O banco real precisa ser homologado.
+
+## Análise patrimonial
+Use o menu **Análise patrimonial** para preencher data, valor, vida útil e alocação de compra, registrar manutenções realizadas e acompanhar custo, depreciação mensal, valor atual e score. A análise utiliza somente os bens individuais cadastrados; dados da planilha de referência não foram incluídos.
+
+Em Supabase, execute também a migração `supabase/migrations/20261221_v6_2_analysis_purchase_location.sql` após a migração de confiabilidade v6.1. Sem Supabase, os registros permanecem no navegador. A recomendação de substituir/manter é um indicador gerencial, não uma aprovação automática de manutenção.

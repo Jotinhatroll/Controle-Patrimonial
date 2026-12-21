@@ -331,3 +331,49 @@ input,select,textarea{max-width:100%}
  .sidebar .nav-item,.sidebar .nav-item.active,.sidebar .nav-item:not(.active){flex:0 0 76px;min-width:76px;font-size:10px;white-space:normal}
  .mobile-logout{display:inline-flex}
 }
+
+/* Análise patrimonial: aquisição, manutenção, depreciação e decisão. */
+.asset-analysis{display:grid;gap:16px;min-width:0}
+.analysis-tabs{display:flex;gap:4px;background:#eaf0f8;border:1px solid #e0e7f2;border-radius:11px;padding:5px;align-items:center;flex-wrap:wrap}
+.analysis-tabs button{display:flex;align-items:center;gap:8px;flex:1;justify-content:center;min-width:155px;background:transparent;padding:11px 12px;border-radius:7px;color:#5a6d86;font-size:13px;font-weight:640}
+.analysis-tabs button.selected{background:white;color:#224c8f;box-shadow:0 2px 8px #243e6620}
+.analysis-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px!important}
+.analysis-toolbar .search{flex:1;min-width:190px}
+.analysis-toolbar select,.analysis-date input{border:1px solid #dce4ef;background:white;border-radius:7px;padding:10px 9px;color:#34445b;font:inherit;font-size:12px}
+.analysis-date{display:flex;align-items:center;gap:6px;font-size:11px;color:#63758b;white-space:nowrap}
+.analysis-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.analysis-stat{padding:15px!important;display:grid;gap:7px;min-width:0}
+.analysis-icon{color:#3171c7;background:#edf4ff;border-radius:10px;padding:8px;width:36px;height:36px;display:grid;place-items:center}
+.analysis-stat:nth-child(4) .analysis-icon{background:#fff0e4;color:#bb692d}
+.analysis-stat small{color:#60728a;font-size:12px;font-weight:600}
+.analysis-stat b{font-size:clamp(17px,2.15vw,25px);color:#233b5b;overflow-wrap:anywhere;letter-spacing:-.45px}
+.analysis-stat>span:last-child{font-size:11px;color:#6b7b91;line-height:1.4}
+.analysis-charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}
+.analysis-chart{min-width:0;padding:16px!important}
+.analysis-health-bars{display:grid;gap:15px;padding:10px 0 6px}
+.analysis-bar-row{display:grid;grid-template-columns:105px 1fr 28px;gap:10px;align-items:center;font-size:12px;color:#40536d}
+.analysis-bar-row span{display:flex;align-items:center;gap:6px;font-weight:600}
+.analysis-bar-row i{width:9px;height:9px;border-radius:100%;display:inline-block;flex:none}
+.analysis-bar-track{height:9px;background:#eaf0f6;border-radius:12px;overflow:hidden}
+.analysis-bar-track>div{height:100%;border-radius:12px}
+.analysis-bar-row b{text-align:right;color:#263c5b;font-variant-numeric:tabular-nums}
+.analysis-cost-row{display:grid;gap:6px;margin:12px 0}
+.analysis-cost-row>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:9px;font-size:12px}
+.analysis-cost-row b{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.analysis-cost-row span{color:#586a83;white-space:nowrap}
+.analysis-table{min-width:0;padding:16px!important}
+.analysis-table .table-wrap{overflow-x:auto;max-width:100%}
+.analysis-table table{min-width:880px}
+.analysis-table td{font-size:12px;vertical-align:middle}
+.analysis-equipment-name{display:block;color:#283e5b;max-width:320px;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.analysis-sub{display:block;color:#78879b;font-size:10px;margin-top:4px;white-space:normal}
+.analysis-table .pill.red{background:#fce9e7;color:#b43e3b}
+.analysis-table .pill.gray{background:#eef0f4;color:#637188}
+.analysis-action{display:inline-flex;gap:4px;align-items:center;padding:6px 8px!important;font-size:11px;white-space:nowrap}
+.analysis-row-actions{display:flex;gap:5px}
+.analysis-action.danger{color:#b6413c}
+.analysis-rule{margin-top:15px;padding:12px 13px;background:#f5f8fc;border:1px solid #e1e8f0;border-radius:8px;color:#596c85;font-size:12px;line-height:1.5}
+.analysis-message,.analysis-error{padding:10px 13px;border-radius:7px;font-size:12px;background:#e8f7ee;color:#176644;margin-bottom:6px}
+.analysis-error{background:#ffeded;color:#b43939}
+@media(max-width:1100px){.analysis-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.analysis-charts{grid-template-columns:1fr}.analysis-tabs button{flex:1 1 110px;min-width:95px;font-size:11px;padding:9px 5px;gap:4px}.analysis-toolbar .search{flex:1 1 100%}.analysis-date{flex-wrap:wrap}.analysis-stat{padding:12px!important}}

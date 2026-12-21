@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Download,
   ClipboardCheck,
+  Activity,
 } from "lucide-react";
 import importedAssets from "@inventory-seed";
 
@@ -47,6 +48,8 @@ import {
   MovementTable,
 } from "./components/InventoryTables.jsx";
 import OverviewDashboard from "./components/OverviewDashboard.jsx";
+import AssetAnalysis from "./components/AssetAnalysis.jsx";
+import { validateAcquisition, todayISO } from "./lib/analysis.js";
 
 const demo = importedAssets;
 const localDemoRequests = [];
@@ -89,6 +92,9 @@ const initialEquipmentForm = {
   centroCusto: "",
   responsavel: "",
   valor: "",
+  purchaseDate: "",
+  usefulLifeMonths: "",
+  purchaseLocation: "",
   condicao: "Boa",
   ativo: true,
   controladoPorItem: false,
@@ -263,6 +269,9 @@ function Workspace({ user, signOut }) {
   const [profiles, setProfiles] = useState([]);
   const [role, setRole] = useState(hasSupabase ? null : "admin");
   const [costTotal, setCostTotal] = useState(null);
+  const [maintenanceRecords, setMaintenanceRecords] = useState(() =>
+    hasSupabase ? [] : readLocalArray("patrimonio-maintenance-records-v1", []),
+  );
   const [loaded, setLoaded] = useState(!hasSupabase);
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -347,6 +356,10 @@ function Workspace({ user, signOut }) {
       localStorage.setItem("patrimonio-movements", JSON.stringify(movements));
       localStorage.setItem("patrimonio-requests", JSON.stringify(requests));
       localStorage.setItem("patrimonio-audits", JSON.stringify(audits));
+      localStorage.setItem(
+        "patrimonio-maintenance-records-v1",
+        JSON.stringify(maintenanceRecords),
+      );
     } catch (error) {
       console.error(
         "Não foi possível salvar os dados demonstrativos neste navegador.",
@@ -356,7 +369,7 @@ function Workspace({ user, signOut }) {
         "Não foi possível salvar os dados neste navegador. Verifique o espaço disponível.",
       );
     }
-  }, [items, movements, requests, audits]);
+  }, [items, movements, requests, audits, maintenanceRecords]);
 
   async function refreshAll() {
     setLoadError("");
@@ -393,9 +406,22 @@ function Workspace({ user, signOut }) {
   }, []);
   async function loadMaintenanceCosts() {
     const rows = await fetchAll(() =>
-      supabase.from("maintenance_records").select("id,cost").order("id"),
+      supabase
+        .from("maintenance_records")
+        .select("id,equipment_id,service_date,description,supplier,cost")
+        .order("id"),
     );
     setCostTotal(rows.reduce((sum, r) => sum + Number(r.cost || 0), 0));
+    setMaintenanceRecords(
+      rows.map((r) => ({
+        id: r.id,
+        equipmentId: r.equipment_id,
+        serviceDate: r.service_date,
+        description: r.description,
+        supplier: r.supplier || "",
+        cost: Number(r.cost || 0),
+      })),
+    );
   }
   async function loadEquipment() {
     const data = await fetchAll(() =>
@@ -432,6 +458,9 @@ function Workspace({ user, signOut }) {
           condicao: x.condition || "Não avaliada",
           observacao: x.notes || "",
           valor: Number(x.purchase_value || 0),
+          purchaseDate: x.purchase_date || "",
+          usefulLifeMonths: x.useful_life_months ?? "",
+          purchaseLocation: x.purchase_location || "",
           manutencoes: 0,
           custo: 0,
         })),
@@ -766,7 +795,7 @@ function Workspace({ user, signOut }) {
   async function addEquipment(e) {
     e.preventDefault();
     if (!manage) return;
-    const validation = validateEquipment(form);
+    const validation = validateEquipment(form) || validateAcquisition(form);
     if (validation) {
       setNotice(validation);
       return;
@@ -788,6 +817,11 @@ function Workspace({ user, signOut }) {
         cost_center: form.centroCusto || null,
         responsible_profile_id: form.responsavel || null,
         purchase_value: Number(form.valor || 0),
+        purchase_date: form.purchaseDate || null,
+        useful_life_months: form.usefulLifeMonths
+          ? Number(form.usefulLifeMonths)
+          : null,
+        purchase_location: form.purchaseLocation.trim() || null,
         condition: form.condicao,
         status: "disponivel",
         brand: form.marca || null,
@@ -838,6 +872,11 @@ function Workspace({ user, signOut }) {
           status: "Disponível",
           condicao: form.condicao,
           valor: Number(form.valor || 0),
+          purchaseDate: form.purchaseDate,
+          usefulLifeMonths: form.usefulLifeMonths
+            ? Number(form.usefulLifeMonths)
+            : "",
+          purchaseLocation: form.purchaseLocation.trim(),
           manutencoes: 0,
           custo: 0,
         },
@@ -849,6 +888,95 @@ function Workspace({ user, signOut }) {
     setNotice("Equipamento cadastrado.");
   }
 
+  async function updateAcquisition(form) {
+    if (!manage) throw new Error("Perfil sem autorização.");
+    const validation = validateAcquisition(form);
+    if (validation) throw new Error(validation);
+    const changes = {
+      valor: Number(form.valor || 0),
+      purchaseDate: form.purchaseDate || "",
+      usefulLifeMonths: form.usefulLifeMonths
+        ? Number(form.usefulLifeMonths)
+        : "",
+      purchaseLocation: form.purchaseLocation.trim(),
+    };
+    if (hasSupabase && user) {
+      const { error } = await supabase
+        .from("equipment")
+        .update({
+          purchase_value: changes.valor,
+          purchase_date: changes.purchaseDate || null,
+          useful_life_months: changes.usefulLifeMonths || null,
+          purchase_location: changes.purchaseLocation || null,
+        })
+        .eq("id", form.id)
+        .select("id")
+        .single();
+      if (error) throw error;
+      await refreshAfterWrite(loadEquipment);
+    } else
+      setItems((v) =>
+        v.map((i) => (i.id === form.id ? { ...i, ...changes } : i)),
+      );
+  }
+  async function saveMaintenanceRecord(form) {
+    if (!manage) throw new Error("Perfil sem autorização.");
+    if (
+      !items.some(
+        (x) => x.id === form.equipmentId && x.quantidade === undefined,
+      )
+    )
+      throw new Error("Selecione um equipamento individual.");
+    if (
+      !form.serviceDate ||
+      form.serviceDate > todayISO() ||
+      !form.description.trim() ||
+      !Number.isFinite(form.cost) ||
+      form.cost < 0
+    )
+      throw new Error("Dados de manutenção inválidos.");
+    if (hasSupabase && user) {
+      const payload = {
+        equipment_id: form.equipmentId,
+        service_date: form.serviceDate,
+        description: form.description,
+        supplier: form.supplier || null,
+        cost: form.cost,
+      };
+      const result = form.id
+        ? await supabase
+            .from("maintenance_records")
+            .update(payload)
+            .eq("id", form.id)
+            .select("id")
+            .single()
+        : await supabase
+            .from("maintenance_records")
+            .insert({ ...payload, recorded_by: user.id })
+            .select("id")
+            .single();
+      if (result.error) throw result.error;
+      await refreshAfterWrite(loadMaintenanceCosts);
+    } else
+      setMaintenanceRecords((v) =>
+        form.id
+          ? v.map((r) => (r.id === form.id ? { ...form } : r))
+          : [{ ...form, id: newId("MAN") }, ...v],
+      );
+  }
+  async function removeMaintenanceRecord(id) {
+    if (!manage) throw new Error("Perfil sem autorização.");
+    if (hasSupabase && user) {
+      const { error } = await supabase
+        .from("maintenance_records")
+        .delete()
+        .eq("id", id)
+        .select("id")
+        .single();
+      if (error) throw error;
+      await refreshAfterWrite(loadMaintenanceCosts);
+    } else setMaintenanceRecords((v) => v.filter((r) => r.id !== id));
+  }
   async function recordMovement(e) {
     e.preventDefault();
     const item = selected;
@@ -1147,7 +1275,8 @@ function Workspace({ user, signOut }) {
     noTag = items.filter(missingTag).length,
     costs = hasSupabase
       ? costTotal
-      : items.reduce((a, x) => a + (Number(x.custo) || 0), 0),
+      : maintenanceRecords.reduce((a, x) => a + (Number(x.cost) || 0), 0) +
+        items.reduce((a, x) => a + (Number(x.custo) || 0), 0),
     acquisitionValue = items.reduce(
       (a, x) => a + (Number(x.valor ?? x.purchase_value) || 0),
       0,
@@ -1165,6 +1294,7 @@ function Workspace({ user, signOut }) {
     ["Movimentações", ArrowRightLeft],
     ["Conferência", ClipboardCheck],
     ["Manutenções", Wrench],
+    ...(manage ? [["Análise patrimonial", Activity]] : []),
     ["Relatórios", FileBarChart],
     ["Usuários", Users],
   ];
@@ -1278,7 +1408,9 @@ function Workspace({ user, signOut }) {
               <p className="muted">
                 {page === "Visão geral"
                   ? "Acompanhe o patrimônio e as movimentações."
-                  : "Consulte e gerencie as informações do departamento."}
+                  : page === "Análise patrimonial"
+                    ? "Vida útil, depreciação e histórico de manutenções por equipamento."
+                    : "Consulte e gerencie as informações do departamento."}
               </p>
             </div>
             {page === "Patrimônio" && manage && (
@@ -1301,6 +1433,20 @@ function Workspace({ user, signOut }) {
               decide={guarded(decide)}
               manage={manage}
               busy={busy}
+            />
+          )}
+          {page === "Análise patrimonial" && manage && (
+            <AssetAnalysis
+              items={items}
+              records={maintenanceRecords}
+              manage={manage}
+              onUpdateAsset={updateAcquisition}
+              onSaveMaintenance={saveMaintenanceRecord}
+              onRemoveMaintenance={removeMaintenanceRecord}
+              onNewAsset={() => {
+                setForm(initialEquipmentForm);
+                setModal("equipment");
+              }}
             />
           )}
           {page === "Patrimônio" && (
@@ -1666,6 +1812,14 @@ function Workspace({ user, signOut }) {
                 <div>
                   <h3>Fila de solicitações</h3>
                   <p>Somente Suprimentos pode aprovar ou reprovar.</p>
+                  {manage && (
+                    <button
+                      className="text-button"
+                      onClick={() => setPage("Análise patrimonial")}
+                    >
+                      Consultar manutenções realizadas e custos
+                    </button>
+                  )}
                 </div>
                 {operate && (
                   <button
@@ -2035,6 +2189,18 @@ function Workspace({ user, signOut }) {
                 {field(form, setForm, "condicao", "Condição", {
                   list: "condicoes",
                 })}
+              </div>
+              <div className="form-row product-grid-3">
+                {field(form, setForm, "purchaseDate", "Data de compra", {
+                  type: "date",
+                  max: todayISO(),
+                })}
+                {field(form, setForm, "usefulLifeMonths", "Vida útil (meses)", {
+                  type: "number",
+                  min: 1,
+                  step: 1,
+                })}
+                {field(form, setForm, "purchaseLocation", "Alocação de compra")}
               </div>
               {tagWarning(form.patrimonio)}
               <div className="product-options">
