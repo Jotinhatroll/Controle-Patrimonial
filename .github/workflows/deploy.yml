@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -41,6 +42,24 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          name: github-pages-${{ github.run_attempt }}
+      # The repository previously used branch-based Pages. If that legacy
+      # workflow is still enabled, wait for its publication so it cannot
+      # overwrite the compiled Vite application. Select GitHub Actions in
+      # Settings > Pages to avoid the competing workflow entirely.
+      - name: Wait for legacy Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for i in {1..24}; do
+            pending=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100" --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed")] | length')
+            if [ "$pending" = "0" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "::warning::Legacy Pages workflow still running. Select GitHub Actions in Settings > Pages."
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
