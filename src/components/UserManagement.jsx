@@ -29,16 +29,21 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
     [loading, setLoading] = useState(false),
     [saving, setSaving] = useState(""),
     [message, setMessage] = useState(""),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [emailStatus, setEmailStatus] = useState(null);
   const canAdmin = hasSupabase && role === "admin";
   const load = async () => {
     if (!canAdmin) return;
     setLoading(true);
     setError("");
     try {
-      const { data, error } = await supabase.rpc("list_user_profiles");
-      if (error) throw error;
-      setRows(data || []);
+      const [usersResult, statusResult] = await Promise.all([
+        supabase.rpc("list_user_profiles"),
+        supabase.rpc("registration_email_status"),
+      ]);
+      if (usersResult.error) throw usersResult.error;
+      setRows(usersResult.data || []);
+      setEmailStatus(statusResult.error ? null : statusResult.data);
       setDrafts({});
     } catch (e) {
       setError(e.message || "Falha ao carregar usuários.");
@@ -59,9 +64,10 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
         [key]: value,
       },
     }));
-  const save = async (row) => {
-    if (saving || !drafts[row.id]) return;
-    const d = drafts[row.id];
+  const save = async (row, decision) => {
+    if (saving || (!decision && !drafts[row.id])) return;
+    const d = { role: row.role, active: row.active, ...drafts[row.id] };
+    if (decision) d.active = decision === "approve";
     if (d.active && !row.email_verified) {
       setError("O usuário ainda não confirmou o e-mail.");
       return;
@@ -69,7 +75,9 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
     if (row.id === user.id) return;
     if (
       !window.confirm(
-        `Salvar acesso de ${row.full_name} como ${roles[d.role]} (${d.active ? "ativo" : "bloqueado"})?`,
+        decision === "reject"
+          ? `Recusar a solicitação de acesso de ${row.full_name} (${row.email})?`
+          : `Salvar acesso de ${row.full_name} como ${roles[d.role]} (${d.active ? "ativo" : "bloqueado"})?`,
       )
     )
       return;
@@ -83,13 +91,30 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
         p_active: d.active,
       });
       if (error) throw error;
-      setRows((v) => v.map((x) => (x.id === row.id ? { ...x, ...d } : x)));
+      const reviewStatus = d.active
+        ? "approved"
+        : row.review_status === "pending"
+          ? "rejected"
+          : row.active
+            ? "blocked"
+            : row.review_status;
+      setRows((v) =>
+        v.map((x) =>
+          x.id === row.id ? { ...x, ...d, review_status: reviewStatus } : x,
+        ),
+      );
       setDrafts((v) => {
         const n = { ...v };
         delete n[row.id];
         return n;
       });
-      setMessage("Permissões atualizadas com registro de auditoria.");
+      setMessage(
+        decision === "approve"
+          ? "Solicitação aprovada. Acesso liberado."
+          : decision === "reject"
+            ? "Solicitação recusada. O acesso permanece bloqueado."
+            : "Permissões atualizadas com registro de auditoria.",
+      );
     } catch (e) {
       setError(e.message || "Falha ao salvar.");
     } finally {
@@ -130,7 +155,8 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
       rows.filter(
         (r) =>
           (!query || norm(r.full_name + " " + r.email).includes(norm(query))) &&
-          (!filter || (filter === "active" ? r.active : !r.active)),
+          (!filter ||
+            (filter === "active" ? r.active : r.review_status === filter)),
       ),
     [rows, query, filter],
   );
@@ -162,8 +188,8 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
                 UserCheck,
               ],
               [
-                "Pendentes ou bloqueados",
-                rows.filter((r) => !r.active).length,
+                "Solicitações pendentes",
+                rows.filter((r) => r.review_status === "pending").length,
                 LockKeyhole,
                 Trash2,
               ],
@@ -192,6 +218,25 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
                 <RefreshCw size={16} /> Atualizar
               </button>
             </div>
+            {emailStatus && (
+              <div className="user-email-status">
+                <span
+                  className={`pill ${emailStatus.configured ? "green" : "amber"}`}
+                >
+                  {emailStatus.configured
+                    ? "Avisos por e-mail configurados"
+                    : "Avisos por e-mail: ativação pendente"}
+                </span>
+                {emailStatus.pending > 0 && (
+                  <small>{emailStatus.pending} aviso(s) na fila</small>
+                )}
+                {emailStatus.failed > 0 && (
+                  <small className="missing">
+                    {emailStatus.failed} aviso(s) com falha de envio
+                  </small>
+                )}
+              </div>
+            )}
             <div className="user-filter">
               <div className="search">
                 <Search size={16} />
@@ -209,7 +254,9 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
               >
                 <option value="">Todos os acessos</option>
                 <option value="active">Ativos</option>
-                <option value="pending">Pendentes ou bloqueados</option>
+                <option value="pending">Pendentes</option>
+                <option value="blocked">Bloqueados</option>
+                <option value="rejected">Recusados</option>
               </select>
             </div>
             {error && (
@@ -239,7 +286,8 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
                   <tbody>
                     {filtered.map((r) => {
                       const d = drafts[r.id] || r,
-                        own = r.id === user.id;
+                        own = r.id === user.id,
+                        pendingReview = r.review_status === "pending";
                       return (
                         <tr key={r.id}>
                           <td>
@@ -273,27 +321,62 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
                             </select>
                           </td>
                           <td>
-                            <label className="user-toggle">
-                              <input
-                                type="checkbox"
-                                checked={!!d.active}
-                                disabled={own || !r.email_verified || !!saving}
-                                onChange={(e) =>
-                                  update(r, "active", e.target.checked)
-                                }
-                              />
-                              <span>{d.active ? "Ativo" : "Bloqueado"}</span>
-                            </label>
+                            {pendingReview ? (
+                              <span className="pill amber">
+                                {r.email_verified
+                                  ? "Pendente"
+                                  : "Aguardando e-mail"}
+                              </span>
+                            ) : (
+                              <label className="user-toggle">
+                                <input
+                                  type="checkbox"
+                                  checked={!!d.active}
+                                  disabled={
+                                    own || !r.email_verified || !!saving
+                                  }
+                                  onChange={(e) =>
+                                    update(r, "active", e.target.checked)
+                                  }
+                                />
+                                <span>
+                                  {d.active
+                                    ? "Ativo"
+                                    : r.review_status === "rejected"
+                                      ? "Recusado"
+                                      : "Bloqueado"}
+                                </span>
+                              </label>
+                            )}
                           </td>
                           <td>
                             <div className="user-row-actions">
-                              <button
-                                className="primary"
-                                disabled={own || !drafts[r.id] || !!saving}
-                                onClick={() => save(r)}
-                              >
-                                {saving === r.id ? "Salvando..." : "Salvar"}
-                              </button>
+                              {pendingReview && !own ? (
+                                <>
+                                  <button
+                                    className="approve"
+                                    disabled={!r.email_verified || !!saving}
+                                    onClick={() => save(r, "approve")}
+                                  >
+                                    Aprovar
+                                  </button>
+                                  <button
+                                    className="reject"
+                                    disabled={!!saving}
+                                    onClick={() => save(r, "reject")}
+                                  >
+                                    Recusar
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  className="primary"
+                                  disabled={own || !drafts[r.id] || !!saving}
+                                  onClick={() => save(r)}
+                                >
+                                  {saving === r.id ? "Salvando..." : "Salvar"}
+                                </button>
+                              )}
                               {!own && (
                                 <button
                                   className="user-delete"

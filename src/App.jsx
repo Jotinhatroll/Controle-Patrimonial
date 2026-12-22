@@ -191,7 +191,11 @@ export default function App() {
 }
 
 function Workspace({ user, signOut }) {
-  const [page, setPage] = useState("Visão geral");
+  const [page, setPage] = useState(() =>
+    new URLSearchParams(window.location.search).get("tab") === "usuarios"
+      ? "Usuários"
+      : "Visão geral",
+  );
   const [items, setItems] = useState(() => {
     if (hasSupabase) return [];
     const saved = readLocalArray("patrimonio-equipment", demo);
