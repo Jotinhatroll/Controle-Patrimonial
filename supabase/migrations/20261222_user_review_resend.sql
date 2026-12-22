@@ -54,7 +54,7 @@ end;
 $$;
 revoke all on function private.process_registration_notifications() from public,anon,authenticated;
 
-create function private.claim_registration_dispatch(p_token uuid,p_configured boolean)
+create or replace function private.claim_registration_dispatch(p_token uuid,p_configured boolean)
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
 declare recipient text; payload jsonb;
@@ -62,7 +62,7 @@ begin
   perform pg_advisory_xact_lock(928414);
   delete from private.registration_dispatches where token=p_token and expires_at>now();
   if not found then return jsonb_build_object('valid',false,'items','[]'::jsonb); end if;
-  update private.registration_email_settings set configured=coalesce(p_configured,false),checked_at=now();
+  update private.registration_email_settings set configured=coalesce(p_configured,false),checked_at=now() where singleton;
   if not coalesce(p_configured,false) then return jsonb_build_object('valid',true,'items','[]'::jsonb); end if;
   select p.email into recipient from private.bootstrap_admin b
     join public.profiles p on p.id=b.claimed_by

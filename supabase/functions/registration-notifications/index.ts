@@ -20,7 +20,12 @@ const rpc = async (name: string, args: object) => {
     body: JSON.stringify(args),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error("database_rpc_failed");
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    const code = typeof err.code === "string" && /^[A-Z0-9]+$/.test(err.code) ? err.code : "unknown";
+    console.error("registration RPC failed", name, response.status, code);
+    throw new Error("database_rpc_failed");
+  }
   const data = await response.text();
   return data ? JSON.parse(data) : null;
 };
