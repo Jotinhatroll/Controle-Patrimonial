@@ -7,6 +7,7 @@ import {
   UserCheck,
   LockKeyhole,
   Trash2,
+  Mail,
 } from "lucide-react";
 import { norm } from "../lib/domain.js";
 const roles = {
@@ -146,6 +147,68 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
       setMessage("Conta excluída. O histórico operacional foi preservado.");
     } catch (e) {
       setError(e.message || "Falha ao excluir a conta.");
+    } finally {
+      setSaving("");
+    }
+  };
+  const sendNotice = async (row) => {
+    if (
+      !canAdmin ||
+      saving ||
+      row.review_status !== "pending" ||
+      !row.email_verified
+    )
+      return;
+    if (
+      !window.confirm(
+        `Enviar um aviso ao e-mail do administrador sobre a solicitação de ${row.full_name}?`,
+      )
+    )
+      return;
+    setSaving("mail:" + row.id);
+    setError("");
+    setMessage("");
+    try {
+      const { data: requestId, error } = await supabase.rpc(
+        "request_manual_registration_notice",
+        { p_user_id: row.id },
+      );
+      if (error) throw error;
+      setMessage(
+        "Aviso manual solicitado. Aguardando confirmação do serviço de envio.",
+      );
+      for (let i = 0; i < 8; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const { data, error: statusError } = await supabase.rpc(
+          "manual_registration_notice_status",
+          { p_request_id: requestId },
+        );
+        if (statusError) {
+          setMessage(
+            "Aviso solicitado, mas não foi possível consultar o resultado. Aguarde antes de reenviar.",
+          );
+          return;
+        }
+        if (data === "accepted") {
+          setMessage(
+            "Aviso manual aceito pelo serviço de e-mail. Confira a caixa de entrada e o spam.",
+          );
+          return;
+        }
+        if (data === "failed" || data === "expired" || data === "not_found") {
+          setMessage("");
+          setError(
+            "Não foi possível confirmar o envio manual. Aguarde dois minutos antes de tentar novamente.",
+          );
+          return;
+        }
+      }
+      setMessage(
+        "Aviso manual solicitado. O serviço ainda não confirmou o envio.",
+      );
+    } catch (e) {
+      setMessage("");
+      setError(e.message || "Falha ao solicitar aviso manual.");
     } finally {
       setSaving("");
     }
@@ -353,6 +416,21 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
                             <div className="user-row-actions">
                               {pendingReview && !own ? (
                                 <>
+                                  <button
+                                    className="secondary"
+                                    title="Enviar aviso ao e-mail do administrador"
+                                    disabled={
+                                      !r.email_verified ||
+                                      !!saving ||
+                                      !emailStatus?.configured
+                                    }
+                                    onClick={() => sendNotice(r)}
+                                  >
+                                    <Mail size={14} />
+                                    {saving === "mail:" + r.id
+                                      ? "Enviando..."
+                                      : "Enviar aviso"}
+                                  </button>
                                   <button
                                     className="approve"
                                     disabled={!r.email_verified || !!saving}

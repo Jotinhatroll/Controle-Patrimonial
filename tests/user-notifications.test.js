@@ -52,6 +52,10 @@ test("avisos de cadastro: confirmação, fila privada, envio simulado e decisão
     read("../supabase/migrations/20261222_user_review_test_email.sql"),
   );
 
+  await db.exec(
+    read("../supabase/migrations/20261222_manual_registration_notice.sql"),
+  );
+
   const login = async (id) => {
     await db.exec("reset role");
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
@@ -260,5 +264,133 @@ test("avisos de cadastro: confirmação, fila privada, envio simulado e decisão
       )
     ).rows[0].n,
     1,
+  );
+
+  // Manual delivery is independent of the automatic queue, even after automatic
+  // provider acceptance, and is available only for confirmed pending accounts.
+  const d = "00000000-0000-0000-0000-000000000004";
+  await db.query(
+    "insert into auth.users(id,email) values($1,'manual@example.test')",
+    [d],
+  );
+  await login(a);
+  await assert.rejects(
+    db.query("select public.request_manual_registration_notice($1)", [d]),
+    /confirmados e pendentes/,
+  );
+  await db.exec("reset role");
+  await db.query("update auth.users set email_confirmed_at=now() where id=$1", [
+    d,
+  ]);
+  const before = (
+    await db.query(
+      "select * from private.registration_notifications order by profile_id",
+    )
+  ).rows;
+  await login(d);
+  await assert.rejects(
+    db.query("select public.request_manual_registration_notice($1)", [d]),
+    /Acesso restrito/,
+  );
+  await assert.rejects(
+    db.query("select * from private.manual_registration_notices"),
+    /permission denied/,
+  );
+  await login(a);
+  const requestId = (
+    await db.query("select public.request_manual_registration_notice($1) id", [
+      d,
+    ])
+  ).rows[0].id;
+  assert.equal(
+    (
+      await db.query(
+        "select public.manual_registration_notice_status($1) status",
+        [requestId],
+      )
+    ).rows[0].status,
+    "queued",
+  );
+  await assert.rejects(
+    db.query("select public.request_manual_registration_notice($1)", [d]),
+    /Aguarde dois minutos/,
+  );
+  await assert.rejects(
+    db.query("select public.request_manual_registration_notice($1)", [c]),
+    /confirmados e pendentes/,
+  );
+  await db.exec("reset role");
+  const dispatch = (
+    await db.query(
+      "select url,body from net.http_request_queue order by id desc limit 1",
+    )
+  ).rows[0];
+  assert.match(dispatch.url, /functions\/v1\/manual-registration-notice$/);
+  assert.deepEqual(Object.keys(dispatch.body), ["token"]);
+  assert.notEqual(dispatch.body.token, requestId);
+  await login(d);
+  await assert.rejects(
+    db.query("select public.manual_registration_notice_status($1)", [
+      requestId,
+    ]),
+    /Acesso restrito/,
+  );
+  await assert.rejects(
+    db.query("select public.claim_manual_registration_notice($1)", [
+      dispatch.body.token,
+    ]),
+    /permission denied/,
+  );
+  await db.exec("reset role;set role service_role");
+  assert.deepEqual(
+    (
+      await db.query(
+        "select public.claim_manual_registration_notice($1) claim",
+        [dispatch.body.token],
+      )
+    ).rows[0].claim,
+    { valid: true, request_id: requestId, recipient: "admin@example.test" },
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select public.claim_manual_registration_notice($1) claim",
+        [dispatch.body.token],
+      )
+    ).rows[0].claim.valid,
+    false,
+  );
+  await db.query("select public.complete_manual_registration_notice($1,200)", [
+    dispatch.body.token,
+  ]);
+  await db.query("select public.complete_manual_registration_notice($1,500)", [
+    dispatch.body.token,
+  ]);
+  await login(a);
+  assert.equal(
+    (
+      await db.query(
+        "select public.manual_registration_notice_status($1) status",
+        [requestId],
+      )
+    ).rows[0].status,
+    "accepted",
+  );
+  await db.exec("reset role");
+  assert.deepEqual(
+    (
+      await db.query(
+        "select * from private.registration_notifications order by profile_id",
+      )
+    ).rows,
+    before,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select count(*)::int n from public.audit_log where action in ('manual_registration_notice_requested','manual_registration_notice_completed')",
+      )
+    ).rows[0].n,
+    2,
   );
 });

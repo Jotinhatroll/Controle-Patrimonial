@@ -38,7 +38,8 @@ Controle-Patrimonial/
 │   ├── schema.sql               # Esquema histórico de referência
 │   ├── migrations/              # Histórico de atualizações SQL
 │   └── functions/
-│       └── registration-notifications/index.ts
+│       ├── registration-notifications/index.ts  # Envio automático
+│       └── manual-registration-notice/index.ts  # Envio manual independente
 ├── tests/                       # Testes automatizados
 ├── docs/                        # Guias e documentação
 └── README.md                    # Instruções de execução
@@ -91,6 +92,7 @@ Para uma instalação **nova, vazia e separada**, execute `bootstrap_secure.sql`
 2. `20261222_user_review_notifications.sql`
 3. `20261222_user_review_resend.sql`
 4. `20261222_user_review_test_email.sql`
+5. `20261222_manual_registration_notice.sql`
 
 O bootstrap já incorpora as atualizações anteriores; não reaplique o esquema histórico ou as migrações anteriores sobre ele. Reserve o e-mail do administrador inicial, de forma privada, antes do cadastro e confirmação (exemplo genérico abaixo; substitua pelo endereço autorizado):
 
@@ -116,3 +118,8 @@ Mantenha dados reais e backups em armazenamento privado aprovado pela empresa. R
 ### SMTP temporário para homologação
 
 Os avisos administrativos do Resend são independentes das confirmações de cadastro. Para testar com uma conta Gmail dedicada, configure o SMTP personalizado em Authentication → Emails → SMTP Settings: host `smtp.gmail.com`, porta 587, nome do remetente Controle Patrimonial, e-mail e usuário iguais à conta autorizada. Ative a verificação em duas etapas e gere uma senha de aplicativo exclusiva. Salve a senha diretamente nas configurações privadas do Supabase, nunca no repositório. O administrador continua com o login e o endereço de aviso originais. Valide o recebimento da confirmação e do aviso, a aprovação e a impossibilidade de acessar os dados antes da aprovação. Para uso corporativo definitivo, prefira o provedor autorizado pelo TI e um remetente dedicado em domínio verificado.
+
+
+### Envio manual de avisos
+
+Na lista Usuários, o administrador pode clicar em **Enviar aviso** para um cadastro com e-mail confirmado e ainda pendente. O envio é dirigido ao mesmo administrador inicial autorizado; não confunde confirmação do Gmail com aviso administrativo, não libera acesso e não modifica a fila, registros ou agendamento automático. O limite independente é de dez solicitações manuais em 24 horas e intervalo de dois minutos por cadastro. As solicitações e os resultados do provedor são auditados. A confirmação de aceitação pelo Resend não garante entrega na caixa de entrada. Publique a função `manual-registration-notice` com verificação própria do nonce de uso único (`verify_jwt=false`); ela usa as mesmas variáveis privadas RESEND_API_KEY e RESEND_FROM. O cliente não pode selecionar destinatário, conteúdo nem chave de envio.
