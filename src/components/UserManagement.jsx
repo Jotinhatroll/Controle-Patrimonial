@@ -6,6 +6,7 @@ import {
   RefreshCw,
   UserCheck,
   LockKeyhole,
+  Trash2,
 } from "lucide-react";
 import { norm } from "../lib/domain.js";
 const roles = {
@@ -95,6 +96,35 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
       setSaving("");
     }
   };
+  const remove = async (row) => {
+    if (!canAdmin || saving || row.id === user.id) return;
+    if (
+      !window.confirm(
+        `Excluir definitivamente a conta de ${row.full_name} (${row.email || "sem e-mail"})?\n\nO acesso será encerrado. Movimentações, auditorias e demais registros históricos serão preservados. Esta ação não pode ser desfeita.`,
+      )
+    )
+      return;
+    setSaving("delete:" + row.id);
+    setError("");
+    setMessage("");
+    try {
+      const { error } = await supabase.rpc("delete_user_account", {
+        p_user_id: row.id,
+      });
+      if (error) throw error;
+      setRows((v) => v.filter((x) => x.id !== row.id));
+      setDrafts((v) => {
+        const n = { ...v };
+        delete n[row.id];
+        return n;
+      });
+      setMessage("Conta excluída. O histórico operacional foi preservado.");
+    } catch (e) {
+      setError(e.message || "Falha ao excluir a conta.");
+    } finally {
+      setSaving("");
+    }
+  };
   const filtered = useMemo(
     () =>
       rows.filter(
@@ -135,6 +165,7 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
                 "Pendentes ou bloqueados",
                 rows.filter((r) => !r.active).length,
                 LockKeyhole,
+                Trash2,
               ],
             ].map(([label, value, Icon]) => (
               <div className="panel user-stat" key={label}>
@@ -255,13 +286,28 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
                             </label>
                           </td>
                           <td>
-                            <button
-                              className="primary"
-                              disabled={own || !drafts[r.id] || !!saving}
-                              onClick={() => save(r)}
-                            >
-                              {saving === r.id ? "Salvando..." : "Salvar"}
-                            </button>
+                            <div className="user-row-actions">
+                              <button
+                                className="primary"
+                                disabled={own || !drafts[r.id] || !!saving}
+                                onClick={() => save(r)}
+                              >
+                                {saving === r.id ? "Salvando..." : "Salvar"}
+                              </button>
+                              {!own && (
+                                <button
+                                  className="user-delete"
+                                  disabled={!!saving}
+                                  onClick={() => remove(r)}
+                                  aria-label={`Excluir usuário ${r.full_name} (${r.email || "sem e-mail"})`}
+                                >
+                                  <Trash2 size={14} />
+                                  {saving === "delete:" + r.id
+                                    ? "Excluindo..."
+                                    : "Excluir"}
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -274,8 +320,9 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
               </div>
             )}
             <p className="muted note">
-              Não é possível modificar o próprio acesso. Alterações de perfil
-              são registradas no banco de dados.
+              Não é possível alterar ou excluir a própria conta. Exclusões e
+              alterações de acesso são auditadas; o histórico operacional é
+              preservado.
             </p>
           </section>
         </>

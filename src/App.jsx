@@ -447,6 +447,7 @@ function Workspace({ user, signOut }) {
         supabase
           .from("profiles")
           .select("id, full_name")
+          .eq("active", true)
           .order("full_name")
           .order("id"),
       ),

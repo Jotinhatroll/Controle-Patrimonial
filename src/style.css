@@ -400,3 +400,5 @@ input,select,textarea{max-width:100%}
 .user-filter{display:flex;gap:10px;margin:12px 0;flex-wrap:wrap}.user-filter .search{flex:1;min-width:200px}
 .user-toggle{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}.user-toggle input{accent-color:#267453}
 @media(max-width:770px){.user-account-note{margin-left:0}.user-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.user-stat{padding:11px!important}.user-stat small{font-size:10px}.user-stat b{font-size:21px}.user-table{padding:12px!important}}
+
+.user-row-actions{display:flex;align-items:center;gap:7px}.user-delete{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #f0c8c4;background:#fff3f1;color:#b4413b;border-radius:7px;padding:7px 10px;font-size:11px;font-weight:600;white-space:nowrap}.user-delete:hover:not(:disabled){background:#ffe5e0;border-color:#e9a39d}.user-delete:focus-visible{outline:2px solid #b4413b;outline-offset:2px}
