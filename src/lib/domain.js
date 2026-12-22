@@ -13,8 +13,17 @@ export const hasObs = (item) =>
 export const missingTag = (item) =>
   item.quantidade === undefined && !String(item.patrimonio ?? "").trim();
 export const canManage = (role) => ["admin", "suprimentos"].includes(role);
-export const canOperate = (role) =>
-  [...["admin", "suprimentos"], "obra"].includes(role);
+export const isWorkRole = (role) =>
+  ["obra_praca", "obra_marista"].includes(role);
+export const canOperate = (role) => canManage(role) || isWorkRole(role);
+export const roleLabels = {
+  admin: "Administrador",
+  suprimentos: "Suprimentos",
+  obra_praca: "Obra Praça",
+  obra_marista: "Obra Marista",
+  consulta: "Consulta",
+  obra: "Obra (sem vínculo)",
+};
 export const pendingRequest = (request) =>
   ["Aguardando suprimentos", "Em análise"].includes(request.status);
 

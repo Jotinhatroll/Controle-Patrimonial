@@ -130,7 +130,10 @@ test("perfis e estados de manutenção", () => {
   assert.equal(canManage("obra"), false);
   assert.equal(canManage("suprimentos"), true);
   assert.equal(canOperate("consulta"), false);
-  assert.equal(canOperate("obra"), true);
+  assert.equal(canOperate("obra"), false);
+  assert.equal(canOperate("obra_praca"), true);
+  assert.equal(canOperate("obra_marista"), true);
+  assert.equal(canManage("obra_praca"), false);
   assert.equal(pendingRequest({ status: "Em análise" }), true);
   assert.equal(pendingRequest({ status: "Concluída" }), false);
 });

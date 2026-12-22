@@ -54,3 +54,6 @@ Após a migração Resend, aplique também `20261222_user_review_test_email.sql`
 
 ### Avisos manuais (independentes do automático)
 Após as migrações anteriores, aplique `20261222_manual_registration_notice.sql` e publique a Edge Function `manual-registration-notice` (verificação de nonce próprio, verify_jwt=false). Em Usuários → **Enviar aviso**, um administrador solicita um aviso sobre um cadastro confirmado e pendente. Envio manual e fila automática são independentes. Veja o guia de estrutura para os limites e a auditoria.
+
+### Obras e transferências
+Aplique `20261222_work_role_enum.sql` em uma transação separada, depois `20261222_work_permissions_transfers.sql`. Em Usuários, selecione Obra Praça ou Obra Marista. A obra consulta apenas os próprios bens, solicita manutenção e solicita transferências para a outra obra. Suprimentos ou Administrador aprova ou recusa; apenas a aprovação efetiva a movimentação. O guia de estrutura detalha as regras.

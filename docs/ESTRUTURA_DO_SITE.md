@@ -64,7 +64,8 @@ O esquema privado contém a reserva do administrador inicial e a infraestrutura 
 | --- | --- |
 | Administrador | Gerenciar usuários, patrimônio e decisões de manutenção |
 | Suprimentos | Cadastrar equipamentos, movimentar bens e aprovar manutenções |
-| Obra | Consultar patrimônio, conferir e abrir solicitações |
+| Obra Praça | Consultar bens da Praça e solicitar manutenção ou transferência |
+| Obra Marista | Consultar bens da Marista e solicitar manutenção ou transferência |
 | Consulta | Leitura das informações permitidas |
 
 O cadastro não libera acesso automaticamente. O usuário confirma o e-mail e aguarda aprovação. O aviso contém um link para a área de usuários; o administrador precisa autenticar-se para decidir. É possível bloquear ou excluir outras contas; a exclusão preserva o perfil histórico inativo e sem e-mail para integridade referencial.
@@ -93,6 +94,8 @@ Para uma instalação **nova, vazia e separada**, execute `bootstrap_secure.sql`
 3. `20261222_user_review_resend.sql`
 4. `20261222_user_review_test_email.sql`
 5. `20261222_manual_registration_notice.sql`
+6. `20261222_work_role_enum.sql` (confirme a transação antes da próxima)
+7. `20261222_work_permissions_transfers.sql`
 
 O bootstrap já incorpora as atualizações anteriores; não reaplique o esquema histórico ou as migrações anteriores sobre ele. Reserve o e-mail do administrador inicial, de forma privada, antes do cadastro e confirmação (exemplo genérico abaixo; substitua pelo endereço autorizado):
 
@@ -113,7 +116,7 @@ Configure as variáveis públicas do Supabase no ambiente e no GitHub Actions, r
 
 ## Proteção dos dados
 
-Mantenha dados reais e backups em armazenamento privado aprovado pela empresa. Revise as políticas RLS e permissões ao introduzir novas tabelas. Não exponha planilhas, senhas ou segredos no GitHub. O controle atual é por perfil; não constitui isolamento independente por obra. As sugestões de análise patrimonial são indicadores gerenciais e não substituem uma decisão humana.
+Mantenha dados reais e backups em armazenamento privado aprovado pela empresa. Revise as políticas RLS e permissões ao introduzir novas tabelas. Não exponha planilhas, senhas ou segredos no GitHub. Os perfis Obra Praça e Obra Marista são isolados por políticas de banco e só consultam seus patrimônios e próprios pedidos. As sugestões de análise patrimonial são indicadores gerenciais e não substituem uma decisão humana.
 
 ### SMTP temporário para homologação
 
@@ -123,3 +126,10 @@ Os avisos administrativos do Resend são independentes das confirmações de cad
 ### Envio manual de avisos
 
 Na lista Usuários, o administrador pode clicar em **Enviar aviso** para um cadastro com e-mail confirmado e ainda pendente. O envio é dirigido ao mesmo administrador inicial autorizado; não confunde confirmação do Gmail com aviso administrativo, não libera acesso e não modifica a fila, registros ou agendamento automático. O limite independente é de dez solicitações manuais em 24 horas e intervalo de dois minutos por cadastro. As solicitações e os resultados do provedor são auditados. A confirmação de aceitação pelo Resend não garante entrega na caixa de entrada. Publique a função `manual-registration-notice` com verificação própria do nonce de uso único (`verify_jwt=false`); ela usa as mesmas variáveis privadas RESEND_API_KEY e RESEND_FROM. O cliente não pode selecionar destinatário, conteúdo nem chave de envio.
+
+
+### Permissões por obra e transferências
+
+Os perfis `obra_praca` e `obra_marista` correspondem aos códigos únicos PRACA e MARISTA em jobs. Não altere esses códigos; em instalações vazias cadastre as duas obras com esses códigos antes de atribuir acesso. O antigo perfil genérico obra não autoriza acesso e precisa de atribuição específica. Administrador e Suprimentos mantêm acesso global, Consulta mantém leitura geral. Para usuários de obra, o menu restringe-se a Patrimônio, Manutenções e Transferências. Não podem editar bens, iniciar conferências, movimentar diretamente ou aprovar pedidos.
+
+Cada obra pode solicitar a transferência de um bem individual ativo da própria obra para a outra, informando motivo. Bens baixados, agrupados ou em manutenção são excluídos. Uma solicitação pendente por bem é permitida. A decisão de Suprimentos/Administrador é transacional: a aprovação valida novamente a origem e situação, grava movimentação e altera localização; a recusa não altera o bem. As solicitações e decisões ficam auditadas. Se o bem mudou desde a solicitação, recuse-a e faça uma nova.

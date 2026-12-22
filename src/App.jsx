@@ -36,11 +36,14 @@ import {
   newId,
   canManage,
   canOperate,
+  isWorkRole,
+  roleLabels,
   pendingRequest,
   requestLabels,
   mapAudit,
 } from "./lib/domain.js";
 import { fetchAll } from "./lib/data.js";
+import TransferRequests from "./components/TransferRequests.jsx";
 import AuditItem from "./components/AuditItem.jsx";
 import {
   EquipmentTable,
@@ -238,7 +241,8 @@ function Workspace({ user, signOut }) {
     urgency: "normal",
   });
   const manage = canManage(role),
-    operate = canOperate(role);
+    operate = canOperate(role),
+    workRole = isWorkRole(role);
   async function runAction(action) {
     if (actionLock.current) return;
     actionLock.current = true;
@@ -335,11 +339,21 @@ function Workspace({ user, signOut }) {
         .eq("id", user.id)
         .maybeSingle();
       if (error) throw error;
-      if (!profile?.active || !profile.email_verified)
+      if (
+        !profile?.active ||
+        !profile.email_verified ||
+        profile.role === "obra"
+      )
         throw new Error(
           "Seu acesso está pendente ou bloqueado. Confirme seu e-mail e aguarde a liberação do administrador.",
         );
       setRole(profile.role);
+      if (isWorkRole(profile.role))
+        setPage((old) =>
+          ["Patrimônio", "Manutenções", "Transferências"].includes(old)
+            ? old
+            : "Manutenções",
+        );
       await Promise.all([
         loadEquipment(),
         loadRequests(),
@@ -512,7 +526,7 @@ function Workspace({ user, signOut }) {
 
   async function startAudit(e) {
     e.preventDefault();
-    if (!operate) return;
+    if (!manage) return;
     const location = auditLocation.trim();
     if (!location) {
       setNotice("Selecione uma obra para iniciar a conferência.");
@@ -576,7 +590,7 @@ function Workspace({ user, signOut }) {
   }
 
   async function updateAuditItem(itemId, status, notes = "") {
-    if (!activeAudit || activeAudit.status === "Concluída" || !operate) return;
+    if (!activeAudit || activeAudit.status === "Concluída" || !manage) return;
     if (hasSupabase && user) {
       const dbStatus =
         status === "Encontrado"
@@ -633,7 +647,7 @@ function Workspace({ user, signOut }) {
   }
 
   async function closeAudit() {
-    if (!activeAudit || activeAudit.status === "Concluída" || !operate) return;
+    if (!activeAudit || activeAudit.status === "Concluída" || !manage) return;
     if (Object.keys(auditDrafts).length) {
       setNotice(
         "Há observações não salvas. Use Salvar observação antes de encerrar.",
@@ -1243,16 +1257,23 @@ function Workspace({ user, signOut }) {
         : [],
     [filtered, movements, view, page],
   );
-  const nav = [
-    ["Visão geral", LayoutDashboard],
-    ["Patrimônio", Package],
-    ["Movimentações", ArrowRightLeft],
-    ["Conferência", ClipboardCheck],
-    ["Manutenções", Wrench],
-    ...(manage ? [["Análise patrimonial", Activity]] : []),
-    ["Relatórios", FileBarChart],
-    ["Usuários", Users],
-  ];
+  const nav = workRole
+    ? [
+        ["Patrimônio", Package],
+        ["Manutenções", Wrench],
+        ["Transferências", ArrowRightLeft],
+      ]
+    : [
+        ["Visão geral", LayoutDashboard],
+        ["Patrimônio", Package],
+        ["Movimentações", ArrowRightLeft],
+        ["Conferência", ClipboardCheck],
+        ["Manutenções", Wrench],
+        ...(manage && hasSupabase ? [["Transferências", ArrowRightLeft]] : []),
+        ...(manage ? [["Análise patrimonial", Activity]] : []),
+        ["Relatórios", FileBarChart],
+        ["Usuários", Users],
+      ];
   if (!loaded)
     return (
       <div className="login">
@@ -1312,7 +1333,11 @@ function Workspace({ user, signOut }) {
             <div className="avatar">S</div>
             <div>
               <b>{user?.email || "Equipe Suprimentos"}</b>
-              <small>{hasSupabase ? "Perfil: " + role : "Modo local"}</small>
+              <small>
+                {hasSupabase
+                  ? "Perfil: " + (roleLabels[role] || role)
+                  : "Modo local"}
+              </small>
             </div>
           </div>
           {hasSupabase && (
@@ -1374,7 +1399,7 @@ function Workspace({ user, signOut }) {
               </button>
             )}
           </div>
-          {page === "Visão geral" && (
+          {page === "Visão geral" && !workRole && (
             <OverviewDashboard
               dupCount={duplicated}
               obsCount={withObs}
@@ -1524,7 +1549,7 @@ function Workspace({ user, signOut }) {
               </p>
             </section>
           )}
-          {page === "Movimentações" && (
+          {page === "Movimentações" && !workRole && (
             <section className="panel">
               <div className="panel-head">
                 <div>
@@ -1538,7 +1563,7 @@ function Workspace({ user, signOut }) {
               <MovementTable movements={movements} />
             </section>
           )}
-          {page === "Conferência" && (
+          {page === "Conferência" && !workRole && (
             <section className="panel audit-panel">
               <div className="panel-head">
                 <div>
@@ -1728,7 +1753,7 @@ function Workspace({ user, signOut }) {
                           })
                         }
                         disabled={
-                          activeAudit.status === "Concluída" || !operate || busy
+                          activeAudit.status === "Concluída" || !manage || busy
                         }
                         onUpdate={guarded(updateAuditItem)}
                       />
@@ -1747,7 +1772,7 @@ function Workspace({ user, signOut }) {
                     >
                       <Download size={15} /> Exportar relatório CSV
                     </button>
-                    {activeAudit.status !== "Concluída" && operate && (
+                    {activeAudit.status !== "Concluída" && manage && (
                       <button
                         disabled={busy}
                         className="primary"
@@ -1760,6 +1785,16 @@ function Workspace({ user, signOut }) {
                 </>
               )}
             </section>
+          )}
+          {page === "Transferências" && (manage || workRole) && (
+            <TransferRequests
+              supabase={supabase}
+              role={role}
+              items={items}
+              onReviewed={async () => {
+                await Promise.all([loadEquipment(), loadMovements()]);
+              }}
+            />
           )}
           {page === "Manutenções" && (
             <section className="panel">
@@ -1823,7 +1858,7 @@ function Workspace({ user, signOut }) {
               ))}
             </section>
           )}
-          {page === "Relatórios" && (
+          {page === "Relatórios" && !workRole && (
             <section className="panel">
               <div className="panel-head">
                 <div>
@@ -1883,7 +1918,7 @@ function Workspace({ user, signOut }) {
               </p>
             </section>
           )}
-          {page === "Usuários" && (
+          {page === "Usuários" && !workRole && (
             <UserManagement
               supabase={supabase}
               user={user}

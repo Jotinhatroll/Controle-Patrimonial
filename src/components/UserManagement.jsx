@@ -13,13 +13,17 @@ import { norm } from "../lib/domain.js";
 const roles = {
   admin: "Administrador",
   suprimentos: "Suprimentos",
-  obra: "Obra",
+  obra_praca: "Obra Praça",
+  obra_marista: "Obra Marista",
   consulta: "Consulta",
 };
 const descriptions = {
   admin: "Gerencia usuários, patrimônio e decisões de manutenção.",
   suprimentos: "Cadastra equipamentos, movimenta bens e aprova manutenções.",
-  obra: "Consulta patrimônio, registra conferências e abre solicitações.",
+  obra_praca:
+    "Somente Praça: consulta bens e solicita manutenção ou transferência.",
+  obra_marista:
+    "Somente Marista: consulta bens e solicita manutenção ou transferência.",
   consulta: "Acesso de leitura às informações permitidas.",
 };
 export default function UserManagement({ supabase, user, role, hasSupabase }) {
@@ -69,6 +73,10 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
     if (saving || (!decision && !drafts[row.id])) return;
     const d = { role: row.role, active: row.active, ...drafts[row.id] };
     if (decision) d.active = decision === "approve";
+    if (d.role === "obra") {
+      setError("Selecione Obra Praça ou Obra Marista.");
+      return;
+    }
     if (d.active && !row.email_verified) {
       setError("O usuário ainda não confirmou o e-mail.");
       return;
@@ -376,6 +384,11 @@ export default function UserManagement({ supabase, user, role, hasSupabase }) {
                                 update(r, "role", e.target.value)
                               }
                             >
+                              {d.role === "obra" && (
+                                <option value="obra" disabled>
+                                  Obra — selecione o local
+                                </option>
+                              )}
                               {Object.entries(roles).map(([id, label]) => (
                                 <option key={id} value={id}>
                                   {label}

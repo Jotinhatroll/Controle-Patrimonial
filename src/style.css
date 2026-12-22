@@ -404,3 +404,10 @@ input,select,textarea{max-width:100%}
 .user-row-actions{display:flex;align-items:center;gap:7px}.user-delete{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #f0c8c4;background:#fff3f1;color:#b4413b;border-radius:7px;padding:7px 10px;font-size:11px;font-weight:600;white-space:nowrap}.user-delete:hover:not(:disabled){background:#ffe5e0;border-color:#e9a39d}.user-delete:focus-visible{outline:2px solid #b4413b;outline-offset:2px}
 
 .user-email-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;color:#65748a}.user-email-status small{font-size:11px}.user-row-actions .approve,.user-row-actions .reject{font-size:11px;font-weight:600;padding:8px 10px}
+
+.transfer-request-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin:8px 0 24px;padding:16px;background:#f8fafc;border:1px solid #e1e7ef;border-radius:9px}
+.transfer-request-form label{display:grid;gap:7px;color:#33445b;font-size:12px;font-weight:600}
+.transfer-request-form label:nth-child(3),.transfer-request-form>div{grid-column:1/-1}
+.transfer-request-form input,.transfer-request-form select,.transfer-request-form textarea{width:100%;border:1px solid #d8e0eb;border-radius:7px;background:#fff;color:#253449;font:inherit;padding:10px}
+.transfer-request-form textarea{min-height:86px;resize:vertical}
+@media(max-width:650px){.transfer-request-form{grid-template-columns:1fr}}
