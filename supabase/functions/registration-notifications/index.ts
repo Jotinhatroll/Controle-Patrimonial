@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
     if (!apiKey) return reply({ configured: false });
     const url = "https://jotinhatroll.github.io/Controle-Patrimonial/?tab=usuarios";
     const items = Array.isArray(claim.items) ? claim.items : [];
-    await Promise.all(items.map(async (item: { profile_id: string; recipient: string }) => {
+    await Promise.all(items.map(async (item: { profile_id: string; recipient: string; is_test?: boolean }) => {
       let status = 0;
       try {
         const response = await fetch("https://api.resend.com/emails", {
@@ -69,9 +69,9 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify({
             from,
             to: [item.recipient],
-            subject: "Novo cadastro aguardando sua aprovação",
-            text: `Uma nova conta confirmou o e-mail e aguarda sua decisão no Controle Patrimonial. Entre como administrador para aprovar ou recusar: ${url}`,
-            html: `<h2>Nova solicitação de acesso</h2><p>Uma nova conta confirmou o e-mail e aguarda sua decisão.</p><p><a href="${url}">Revisar cadastro: aprovar ou recusar</a></p><p>Entre com sua conta de administrador. Nenhum acesso será liberado automaticamente.</p>`,
+            subject: item.is_test ? "Teste de aviso — Controle Patrimonial" : "Novo cadastro aguardando sua aprovação",
+            text: item.is_test ? `Este é um teste do envio automático de avisos do Controle Patrimonial. Nenhum usuário foi criado ou aprovado neste teste. Acesse o painel: ${url}` : `Uma nova conta confirmou o e-mail e aguarda sua decisão no Controle Patrimonial. Entre como administrador para aprovar ou recusar: ${url}`,
+            html: item.is_test ? `<h2>Teste de aviso por e-mail</h2><p>A integração do Controle Patrimonial está enviando este teste. Nenhum usuário foi criado ou aprovado.</p><p><a href="${url}">Acessar painel de usuários</a></p>` : `<h2>Nova solicitação de acesso</h2><p>Uma nova conta confirmou o e-mail e aguarda sua decisão.</p><p><a href="${url}">Revisar cadastro: aprovar ou recusar</a></p><p>Entre com sua conta de administrador. Nenhum acesso será liberado automaticamente.</p>`,
           }),
           signal: AbortSignal.timeout(10000),
         });

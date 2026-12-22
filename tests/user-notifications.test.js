@@ -48,6 +48,10 @@ test("avisos de cadastro: confirmação, fila privada, envio simulado e decisão
     ),
   );
 
+  await db.exec(
+    read("../supabase/migrations/20261222_user_review_test_email.sql"),
+  );
+
   const login = async (id) => {
     await db.exec("reset role");
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
@@ -197,6 +201,62 @@ test("avisos de cadastro: confirmação, fila privada, envio simulado e decisão
     (
       await db.query(
         "select count(*)::int n from private.registration_notifications where cancelled_at is not null",
+      )
+    ).rows[0].n,
+    1,
+  );
+  await login(a);
+  await assert.rejects(
+    db.query("select private.request_registration_email_test()"),
+    /permission denied/,
+  );
+  await db.exec("reset role; select private.request_registration_email_test()");
+  const testToken = (
+    await db.query(
+      "select body->>'token' token from net.http_request_queue order by id desc limit 1",
+    )
+  ).rows[0].token;
+  await assert.rejects(
+    db.query("select private.request_registration_email_test()"),
+    /dois minutos/,
+  );
+  await db.exec("set role service_role");
+  const testClaim = (
+    await db.query("select public.claim_registration_dispatch($1,true) r", [
+      testToken,
+    ])
+  ).rows[0].r;
+  assert.deepEqual(testClaim.items, [
+    { profile_id: testToken, recipient: "admin@example.test", is_test: true },
+  ]);
+  assert.equal(
+    (
+      await db.query("select public.claim_registration_dispatch($1,true) r", [
+        testToken,
+      ])
+    ).rows[0].r.valid,
+    false,
+  );
+  await db.query("select public.complete_registration_delivery($1,$1,200)", [
+    testToken,
+  ]);
+  await db.exec("reset role");
+  assert.equal(
+    (
+      await db.query(
+        "select last_test_status from private.registration_email_settings",
+      )
+    ).rows[0].last_test_status,
+    200,
+  );
+  assert.equal(
+    (await db.query("select count(*)::int n from auth.users")).rows[0].n,
+    3,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select count(*)::int n from private.registration_notifications where sent_at is not null",
       )
     ).rows[0].n,
     1,

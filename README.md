@@ -19,7 +19,7 @@ npm run dev -- --host 0.0.0.0
 Carregue somente o ZIP desta distribuição para a raiz do Codespaces. No terminal, a partir da raiz do repositório:
 ```bash
 mkdir -p /tmp/controle-v61
-unzip -o Controle-Patrimonial-v6.1.0-GitHub.zip -d /tmp/controle-v61
+unzip -o Controle-Patrimonial-Estrutura-Completa.zip -d /tmp/controle-v61
 cp -a /tmp/controle-v61/Controle-Patrimonial/. .
 npm ci
 npm test
@@ -49,3 +49,5 @@ Após o bootstrap seguro, aplique a migração `supabase/migrations/20261222_use
 
 ### Avisos de novos cadastros
 Após a migração de exclusão, aplique `20261222_user_review_notifications.sql` e `20261222_user_review_resend.sql` e publique a Edge Function `registration-notifications` com a verificação própria de nonce (verify_jwt=false). O banco enfileira um aviso após a primeira confirmação do e-mail de uma conta pendente. Configure **Edge Functions → Secrets** com `RESEND_API_KEY` (chave de envio Resend), apenas no servidor. Opcionalmente configure `RESEND_FROM` com remetente de domínio autorizado. Sem remetente próprio usa o remetente de testes, que só entrega ao e-mail da própria conta Resend. O destinatário é o administrador inicial ativo e verificado. A fila usa um nonce de uso único e validade curta, nunca chaves secretas. O agendamento processa novos pedidos e registra a aceitação pelo provedor. O link abre a página Usuários e exige login; decisões são auditadas.
+
+Após a migração Resend, aplique também `20261222_user_review_test_email.sql` para habilitar o teste operacional restrito ao operador do banco. O teste não cria usuário fictício nem altera a fila real. Para a estrutura completa, ordem de instalação em banco vazio, limitações de e-mail e manutenção, consulte [docs/ESTRUTURA_DO_SITE.md](docs/ESTRUTURA_DO_SITE.md).
