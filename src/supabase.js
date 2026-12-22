@@ -1,6 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
-const url = (import.meta.env.VITE_SUPABASE_URL || "").trim();
-const key = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
+const deployedUrl = "https://sbphhztusqqyripfhsag.supabase.co"; // Public project endpoint, not a secret.
+const deployedKey = "sb_publishable_ebliNIFz_hcQN94PAKQiEA_zxnbbHuI"; // Publishable API key; permissions are enforced by RLS.
+const url = (
+  import.meta.env.VITE_SUPABASE_URL || (import.meta.env.PROD ? deployedUrl : "")
+).trim();
+const key = (
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  (import.meta.env.PROD ? deployedKey : "")
+).trim();
 const placeholder =
   url.includes("SEU-PROJETO") && key === "sua-chave-anonima-publica";
 let error = "";
@@ -32,6 +39,8 @@ if (!placeholder && (url || key)) {
     error = e.message || "Não foi possível inicializar o Supabase.";
   }
 }
+if (import.meta.env.PROD && !client && !error)
+  error = "A autenticação não está configurada. Contate o administrador.";
 export const configurationError = error;
 export const hasSupabase = Boolean(client);
 export const supabase = client;

@@ -1,0 +1,304 @@
+import React, { useEffect, useState, useMemo } from "react";
+import {
+  ShieldCheck,
+  Users,
+  Search,
+  RefreshCw,
+  UserCheck,
+  LockKeyhole,
+} from "lucide-react";
+import { norm } from "../lib/domain.js";
+const roles = {
+  admin: "Administrador",
+  suprimentos: "Suprimentos",
+  obra: "Obra",
+  consulta: "Consulta",
+};
+const descriptions = {
+  admin: "Gerencia usuários, patrimônio e decisões de manutenção.",
+  suprimentos: "Cadastra equipamentos, movimenta bens e aprova manutenções.",
+  obra: "Consulta patrimônio, registra conferências e abre solicitações.",
+  consulta: "Acesso de leitura às informações permitidas.",
+};
+export default function UserManagement({ supabase, user, role, hasSupabase }) {
+  const [rows, setRows] = useState([]),
+    [drafts, setDrafts] = useState({}),
+    [query, setQuery] = useState(""),
+    [filter, setFilter] = useState(""),
+    [loading, setLoading] = useState(false),
+    [saving, setSaving] = useState(""),
+    [message, setMessage] = useState(""),
+    [error, setError] = useState("");
+  const canAdmin = hasSupabase && role === "admin";
+  const load = async () => {
+    if (!canAdmin) return;
+    setLoading(true);
+    setError("");
+    try {
+      const { data, error } = await supabase.rpc("list_user_profiles");
+      if (error) throw error;
+      setRows(data || []);
+      setDrafts({});
+    } catch (e) {
+      setError(e.message || "Falha ao carregar usuários.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    load();
+  }, [canAdmin]);
+  const update = (row, key, value) =>
+    setDrafts((old) => ({
+      ...old,
+      [row.id]: {
+        role: row.role,
+        active: row.active,
+        ...old[row.id],
+        [key]: value,
+      },
+    }));
+  const save = async (row) => {
+    if (saving || !drafts[row.id]) return;
+    const d = drafts[row.id];
+    if (d.active && !row.email_verified) {
+      setError("O usuário ainda não confirmou o e-mail.");
+      return;
+    }
+    if (row.id === user.id) return;
+    if (
+      !window.confirm(
+        `Salvar acesso de ${row.full_name} como ${roles[d.role]} (${d.active ? "ativo" : "bloqueado"})?`,
+      )
+    )
+      return;
+    setSaving(row.id);
+    setError("");
+    setMessage("");
+    try {
+      const { error } = await supabase.rpc("set_user_access", {
+        p_user_id: row.id,
+        p_role: d.role,
+        p_active: d.active,
+      });
+      if (error) throw error;
+      setRows((v) => v.map((x) => (x.id === row.id ? { ...x, ...d } : x)));
+      setDrafts((v) => {
+        const n = { ...v };
+        delete n[row.id];
+        return n;
+      });
+      setMessage("Permissões atualizadas com registro de auditoria.");
+    } catch (e) {
+      setError(e.message || "Falha ao salvar.");
+    } finally {
+      setSaving("");
+    }
+  };
+  const filtered = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          (!query || norm(r.full_name + " " + r.email).includes(norm(query))) &&
+          (!filter || (filter === "active" ? r.active : !r.active)),
+      ),
+    [rows, query, filter],
+  );
+  return (
+    <div className="user-security">
+      <section className="panel user-account">
+        <div className="user-account-icon">
+          <ShieldCheck size={26} />
+        </div>
+        <div>
+          <h3>Seu acesso</h3>
+          <p>{user?.email || "Modo demonstração"}</p>
+          <span className="pill green">{roles[role] || "Não autenticado"}</span>
+        </div>
+        <div className="user-account-note">
+          {hasSupabase
+            ? "Acesso autenticado. As permissões são verificadas no banco de dados."
+            : "Conecte o banco para habilitar o cadastro de usuários."}
+        </div>
+      </section>
+      {canAdmin && (
+        <>
+          <div className="user-stat-grid">
+            {[
+              ["Usuários cadastrados", rows.length, Users],
+              [
+                "Acessos ativos",
+                rows.filter((r) => r.active).length,
+                UserCheck,
+              ],
+              [
+                "Pendentes ou bloqueados",
+                rows.filter((r) => !r.active).length,
+                LockKeyhole,
+              ],
+            ].map(([label, value, Icon]) => (
+              <div className="panel user-stat" key={label}>
+                <Icon size={19} />
+                <small>{label}</small>
+                <b>{value}</b>
+              </div>
+            ))}
+          </div>
+          <section className="panel user-table">
+            <div className="panel-head">
+              <div>
+                <h3>Gerenciar usuários</h3>
+                <p>
+                  Usuários solicitam acesso pela tela de login. Libere o perfil
+                  após a confirmação do e-mail.
+                </p>
+              </div>
+              <button
+                className="secondary"
+                onClick={load}
+                disabled={loading || !!saving}
+              >
+                <RefreshCw size={16} /> Atualizar
+              </button>
+            </div>
+            <div className="user-filter">
+              <div className="search">
+                <Search size={16} />
+                <input
+                  placeholder="Buscar por nome ou e-mail"
+                  aria-label="Buscar usuário"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <select
+                aria-label="Situação do acesso"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                <option value="">Todos os acessos</option>
+                <option value="active">Ativos</option>
+                <option value="pending">Pendentes ou bloqueados</option>
+              </select>
+            </div>
+            {error && (
+              <p className="analysis-error" role="alert">
+                {error}
+              </p>
+            )}
+            {message && (
+              <p className="analysis-message" role="status">
+                {message}
+              </p>
+            )}
+            {loading ? (
+              <div className="empty">Carregando usuários...</div>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Usuário</th>
+                      <th>E-mail</th>
+                      <th>Perfil de acesso</th>
+                      <th>Situação</th>
+                      <th>Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((r) => {
+                      const d = drafts[r.id] || r,
+                        own = r.id === user.id;
+                      return (
+                        <tr key={r.id}>
+                          <td>
+                            <b>{r.full_name}</b>
+                            {own && (
+                              <small className="analysis-sub">Seu perfil</small>
+                            )}
+                          </td>
+                          <td>
+                            {r.email || "—"}
+                            <small className="analysis-sub">
+                              {r.email_verified
+                                ? "E-mail confirmado"
+                                : "Aguardando confirmação"}
+                            </small>
+                          </td>
+                          <td>
+                            <select
+                              aria-label={"Perfil de " + r.full_name}
+                              disabled={own || !!saving}
+                              value={d.role}
+                              onChange={(e) =>
+                                update(r, "role", e.target.value)
+                              }
+                            >
+                              {Object.entries(roles).map(([id, label]) => (
+                                <option key={id} value={id}>
+                                  {label}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                            <label className="user-toggle">
+                              <input
+                                type="checkbox"
+                                checked={!!d.active}
+                                disabled={own || !r.email_verified || !!saving}
+                                onChange={(e) =>
+                                  update(r, "active", e.target.checked)
+                                }
+                              />
+                              <span>{d.active ? "Ativo" : "Bloqueado"}</span>
+                            </label>
+                          </td>
+                          <td>
+                            <button
+                              className="primary"
+                              disabled={own || !drafts[r.id] || !!saving}
+                              onClick={() => save(r)}
+                            >
+                              {saving === r.id ? "Salvando..." : "Salvar"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {!filtered.length && (
+                  <div className="empty">Nenhum usuário encontrado.</div>
+                )}
+              </div>
+            )}
+            <p className="muted note">
+              Não é possível modificar o próprio acesso. Alterações de perfil
+              são registradas no banco de dados.
+            </p>
+          </section>
+        </>
+      )}
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h3>Perfis e permissões</h3>
+            <p>
+              Os direitos de acesso são validados pelo banco, não apenas pelo
+              menu.
+            </p>
+          </div>
+        </div>
+        <div className="permissions">
+          {Object.entries(roles).map(([id, label]) => (
+            <p key={id}>
+              <b>{label}</b>
+              <span>{descriptions[id]}</span>
+            </p>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

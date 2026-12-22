@@ -49,6 +49,8 @@ import {
 } from "./components/InventoryTables.jsx";
 import OverviewDashboard from "./components/OverviewDashboard.jsx";
 import AssetAnalysis from "./components/AssetAnalysis.jsx";
+import AuthScreen from "./components/AuthScreen.jsx";
+import UserManagement from "./components/UserManagement.jsx";
 import { validateAcquisition, todayISO } from "./lib/analysis.js";
 
 const demo = importedAssets;
@@ -126,16 +128,16 @@ const statusLabels = {
 export default function App() {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(!hasSupabase);
-  const [login, setLogin] = useState({ email: "", password: "" });
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [recovery, setRecovery] = useState(false);
+  const [sessionError, setSessionError] = useState("");
   useEffect(() => {
     if (!hasSupabase) return;
     let active = true;
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (active) {
+        if (event === "PASSWORD_RECOVERY") setRecovery(true);
         setUser(session?.user || null);
         setReady(true);
       }
@@ -144,14 +146,17 @@ export default function App() {
       .getSession()
       .then(({ data, error }) => {
         if (active) {
-          if (error) setError(error.message);
+          if (error)
+            setSessionError(
+              "Não foi possível verificar a sessão. Entre novamente.",
+            );
           setUser(data.session?.user || null);
           setReady(true);
         }
       })
-      .catch((e) => {
+      .catch(() => {
         if (active) {
-          setError(e.message);
+          setSessionError("Não foi possível verificar a sessão.");
           setReady(true);
         }
       });
@@ -160,24 +165,6 @@ export default function App() {
       subscription.unsubscribe();
     };
   }, []);
-  async function signIn(e) {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: login.email.trim(),
-        password: login.password,
-      });
-      if (error) throw error;
-      setLogin({ email: "", password: "" });
-    } catch (e) {
-      setError(e.message || "Não foi possível entrar.");
-    } finally {
-      setBusy(false);
-    }
-  }
   async function signOut() {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
@@ -192,50 +179,13 @@ export default function App() {
       </div>
     );
   if (!ready) return <div className="loading">Verificando sessão...</div>;
-  if (hasSupabase && !user)
+  if (hasSupabase && (recovery || !user))
     return (
-      <div className="login">
-        <div className="login-card">
-          <div className="brand-mark">
-            <Boxes />
-          </div>
-          <p className="eyebrow">DEPARTAMENTO DE SUPRIMENTOS</p>
-          <h1>Gestão Patrimonial</h1>
-          <p className="muted">Entre com seu usuário corporativo.</p>
-          <form onSubmit={signIn}>
-            <label>
-              E-mail
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={login.email}
-                onChange={(e) => setLogin({ ...login, email: e.target.value })}
-              />
-            </label>
-            <label>
-              Senha
-              <input
-                type="password"
-                autoComplete="current-password"
-                required
-                value={login.password}
-                onChange={(e) =>
-                  setLogin({ ...login, password: e.target.value })
-                }
-              />
-            </label>
-            <button disabled={busy} className="primary full">
-              {busy ? "Entrando..." : "Entrar"}
-            </button>
-          </form>
-          {error && (
-            <p className="notice" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-      </div>
+      <AuthScreen
+        supabase={supabase}
+        recovery={recovery}
+        onRecoveryComplete={() => setRecovery(false)}
+      />
     );
   return <Workspace key={user?.id || "demo"} user={user} signOut={signOut} />;
 }
@@ -377,13 +327,13 @@ function Workspace({ user, signOut }) {
     try {
       const { data: profile, error } = await supabase
         .from("profiles")
-        .select("role, active")
+        .select("role, active, email_verified")
         .eq("id", user.id)
         .maybeSingle();
       if (error) throw error;
-      if (!profile?.active)
+      if (!profile?.active || !profile.email_verified)
         throw new Error(
-          "Perfil não cadastrado ou inativo. Procure o administrador.",
+          "Seu acesso está pendente ou bloqueado. Confirme seu e-mail e aguarde a liberação do administrador.",
         );
       setRole(profile.role);
       await Promise.all([
@@ -1929,38 +1879,12 @@ function Workspace({ user, signOut }) {
             </section>
           )}
           {page === "Usuários" && (
-            <section className="panel">
-              <div className="panel-head">
-                <div>
-                  <h3>Perfis e permissões</h3>
-                  <p>Modelo inicial de acesso.</p>
-                </div>
-              </div>
-              <div className="permissions">
-                <p>
-                  <b>Administrador</b>
-                  <span>Gerencia usuários e configurações.</span>
-                </p>
-                <p>
-                  <b>Suprimentos</b>
-                  <span>Gerencia patrimônio e aprova/reprova manutenções.</span>
-                </p>
-                <p>
-                  <b>Obra</b>
-                  <span>
-                    Consulta equipamentos e abre solicitações de manutenção.
-                  </span>
-                </p>
-                <p>
-                  <b>Consulta</b>
-                  <span>Visualiza informações autorizadas.</span>
-                </p>
-              </div>
-              <p className="muted note">
-                A aplicação de permissões reais é controlada pelo banco de dados
-                (RLS), não apenas pela interface.
-              </p>
-            </section>
+            <UserManagement
+              supabase={supabase}
+              user={user}
+              role={role}
+              hasSupabase={hasSupabase}
+            />
           )}
         </div>
       </main>
