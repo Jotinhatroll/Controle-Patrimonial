@@ -57,3 +57,13 @@ Após as migrações anteriores, aplique `20261222_manual_registration_notice.sq
 
 ### Obras e transferências
 Aplique `20261222_work_role_enum.sql` em uma transação separada, depois `20261222_work_permissions_transfers.sql`. Em Usuários, selecione Obra Praça ou Obra Marista. A obra consulta apenas os próprios bens, solicita manutenção e solicita transferências para a outra obra. Suprimentos ou Administrador aprova ou recusa; apenas a aprovação efetiva a movimentação. O guia de estrutura detalha as regras.
+
+## Instalar no celular (PWA)
+
+Acesse o site publicado em HTTPS: https://jotinhatroll.github.io/Controle-Patrimonial/
+
+- **Android (Chrome):** abra o menu ⋮ e escolha **Instalar app** ou **Adicionar à tela inicial**.
+- **iPhone (Safari):** toque em **Compartilhar**, depois **Adicionar à Tela de Início**; mantenha a opção de abrir como app da web, quando disponível.
+- Abra pelo novo ícone Patrimônio e entre com a sua conta normal. A instalação não cria outro banco, nem depende da Play Store.
+
+O aplicativo usa a mesma versão publicada e o mesmo Supabase. Precisa de internet para acessar e movimentar os patrimônios. O service worker não guarda dados, respostas da API ou sessões no Cache Storage; se a conexão falhar, apresenta apenas uma tela informativa. Nenhuma migração é necessária para esta atualização.
