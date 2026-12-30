@@ -1201,6 +1201,16 @@ function Workspace({ user, signOut }) {
     return true;
   }
 
+  async function decide(id, status) {
+    if (!["Aprovada", "Reprovada"].includes(status))
+      throw new Error("Decisão de manutenção inválida.");
+    return advanceMaintenance(
+      id,
+      status === "Aprovada" ? "approve" : "reject",
+      {},
+    );
+  }
+
   async function submitRequest(e) {
     e.preventDefault();
     if (!operate) return;
