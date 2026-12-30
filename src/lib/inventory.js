@@ -69,7 +69,7 @@ export function groupName(item) {
   if (aliases.has(kind)) return categories[aliases.get(kind)];
   const name = norm(item.nome).trim();
   if (item.stockCount && /^(suporte .*bandeja|protecoes de laje)/.test(name))
-    return categories[3];
+    return categories[4];
   if (/\b(a gasolina|a diesel|a combustao)\b/.test(name)) return categories[2];
   const idx = patterns.findIndex((pattern) => pattern.test(name));
   if (idx >= 0) return categories[idx];
