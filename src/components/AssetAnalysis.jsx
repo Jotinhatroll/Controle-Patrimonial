@@ -432,7 +432,7 @@ export default function AssetAnalysis({
                       <div
                         style={{
                           width: `${(a.cost / top[0].cost) * 100}%`,
-                          background: "#386bc7",
+                          background: "#2F7853",
                         }}
                       />
                     </div>
@@ -588,7 +588,10 @@ export default function AssetAnalysis({
                       <b>{fmt(r.cost)}</b>
                     </td>
                     <td>
-                      {manage && (
+                      {manage && r.requestId && (
+                        <small>Vinculado à solicitação</small>
+                      )}
+                      {manage && !r.requestId && (
                         <div className="analysis-row-actions">
                           <button
                             className="secondary analysis-action"

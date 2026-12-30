@@ -187,3 +187,15 @@ test("a base de demonstração contém somente exemplos sintéticos com IDs dist
   assert.equal(new Set(data.map((i) => i.id)).size, 3);
   assert.ok(data.every((i) => i.id.startsWith("DEMO-")));
 });
+
+test("filtro de marca não considera um lote contado como cadastro incompleto", () => {
+  const records = [
+    { id: "lot", nome: "Lote", stockCount: true, quantidade: 2 },
+    { id: "ind", nome: "Bem sem marca" },
+    { id: "marked", nome: "Bem com marca", marca: "Teste" },
+  ];
+  assert.deepEqual(
+    filterEquipment(records, { issue: "nomarca" }).map((item) => item.id),
+    ["ind"],
+  );
+});

@@ -221,7 +221,7 @@ export function filterEquipment(
             : issue === "notag"
               ? missingTag(item)
               : issue === "nomarca"
-                ? !String(item.marca ?? "").trim()
+                ? !item.stockCount && !String(item.marca ?? "").trim()
                 : true)) &&
       (!search ||
         norm(

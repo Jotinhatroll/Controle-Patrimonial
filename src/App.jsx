@@ -40,10 +40,16 @@ import {
 } from "./lib/domain.js";
 import { fetchAll } from "./lib/data.js";
 import TransferRequests from "./components/TransferRequests.jsx";
+import MaintenanceWorkflow from "./components/MaintenanceWorkflow.jsx";
+import {
+  activeMaintenance,
+  mapMaintenance,
+  localMaintenanceTransition,
+} from "./lib/maintenance.js";
 import AuditItem from "./components/AuditItem.jsx";
 import { MovementTable } from "./components/InventoryTables.jsx";
 import Inventory from "./components/Inventory.jsx";
-import { groupName } from "./lib/inventory.js";
+import { groupName, quantities } from "./lib/inventory.js";
 import OverviewDashboard from "./components/OverviewDashboard.jsx";
 import AssetAnalysis from "./components/AssetAnalysis.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
@@ -64,6 +70,7 @@ function exportCsv(items, includeGroup = false) {
     ...(includeGroup ? [["contada", "Quantidade contada"]] : []),
     ["emUso", "Em uso"],
     ["noEstoque", "No estoque"],
+    ...(includeGroup ? [["emManutencao", "Em manutenção"]] : []),
     ["status", "Situação"],
     ["condicao", "Condição"],
     ["observacao", "Observação"],
@@ -77,6 +84,15 @@ function exportCsv(items, includeGroup = false) {
           if (includeGroup && x.stockCount) {
             if (key === "contada") return x.noEstoque;
             if (key === "quantidade" && x.missingTotal) return "";
+          }
+          if (includeGroup && x.quantidade === undefined) {
+            const index = {
+              quantidade: 0,
+              noEstoque: 1,
+              emUso: 2,
+              emManutencao: 3,
+            }[key];
+            if (index !== undefined) return quantities(x)[index];
           }
           return x[key];
         }),
@@ -254,7 +270,7 @@ function Workspace({ user, signOut }) {
     actionLock.current = true;
     setBusy(true);
     try {
-      await action();
+      return await action();
     } catch (error) {
       setNotice(error?.message || "Não foi possível concluir a operação.");
     } finally {
@@ -379,7 +395,9 @@ function Workspace({ user, signOut }) {
     const rows = await fetchAll(() =>
       supabase
         .from("maintenance_records")
-        .select("id,equipment_id,service_date,description,supplier,cost")
+        .select(
+          "id,equipment_id,request_id,service_date,description,supplier,cost",
+        )
         .order("id"),
     );
     setCostTotal(rows.reduce((sum, r) => sum + Number(r.cost || 0), 0));
@@ -387,6 +405,7 @@ function Workspace({ user, signOut }) {
       rows.map((r) => ({
         id: r.id,
         equipmentId: r.equipment_id,
+        requestId: r.request_id,
         serviceDate: r.service_date,
         description: r.description,
         supplier: r.supplier || "",
@@ -495,6 +514,7 @@ function Workspace({ user, signOut }) {
             : "",
           status: requestLabels[r.status] || "Situação desconhecida",
           urgency: r.urgency,
+          ...mapMaintenance(r),
         })),
       );
     }
@@ -892,6 +912,8 @@ function Workspace({ user, signOut }) {
       );
   }
   async function saveMaintenanceRecord(form) {
+    if (maintenanceRecords.some((r) => r.id === form.id && r.requestId))
+      throw new Error("Registro vinculado ao fluxo de manutenção.");
     if (!manage) throw new Error("Perfil sem autorização.");
     if (
       !items.some(
@@ -937,6 +959,8 @@ function Workspace({ user, signOut }) {
       );
   }
   async function removeMaintenanceRecord(id) {
+    if (maintenanceRecords.some((r) => r.id === id && r.requestId))
+      throw new Error("Registro vinculado ao fluxo de manutenção.");
     if (!manage) throw new Error("Perfil sem autorização.");
     if (hasSupabase && user) {
       const { error } = await supabase
@@ -959,6 +983,19 @@ function Workspace({ user, signOut }) {
       item.status === "Baixado"
     )
       return;
+    if (
+      requests.some(
+        (r) =>
+          r.equipmentId === item.id &&
+          r.status === "Em execução" &&
+          r.startMovementId,
+      )
+    ) {
+      setNotice(
+        "Conclua o fluxo de manutenção antes de movimentar o equipamento.",
+      );
+      return;
+    }
     if (movementForm.type === "Baixa" && !movementForm.notes.trim()) {
       setNotice("Informe o motivo da baixa.");
       return;
@@ -972,6 +1009,13 @@ function Workspace({ user, signOut }) {
       !destination
     ) {
       setNotice("Informe o destino da movimentação.");
+      return;
+    }
+    if (
+      movementForm.type === "Transferência" &&
+      norm(destination) === norm(item.obra)
+    ) {
+      setNotice("Selecione uma obra de destino diferente da origem.");
       return;
     }
     const statusByType = {
@@ -1112,35 +1156,47 @@ function Workspace({ user, signOut }) {
     setNotice("Alterações salvas.");
   }
 
-  async function decide(id, status) {
-    if (!manage || !pendingRequest(requests.find((r) => r.id === id) || {}))
-      return;
+  async function advanceMaintenance(id, action, data) {
+    if (!manage) throw new Error("Perfil sem autorização.");
     if (hasSupabase && user) {
-      const supabaseStatus = status === "Aprovada" ? "aprovada" : "reprovada";
-      const { error } = await supabase
-        .from("maintenance_requests")
-        .update({
-          status: supabaseStatus,
-          reviewed_by: user.id,
-          reviewed_at: new Date().toISOString(),
-        })
-        .eq("id", id)
-        .in("status", ["solicitada", "em_analise"])
-        .select("id")
-        .single();
-      if (error) {
-        setNotice(error.message);
-        return;
-      }
-      await refreshAfterWrite(loadRequests);
+      const { error } = await supabase.rpc("advance_maintenance", {
+        p_request_id: id,
+        p_action: action,
+        p_supplier: action === "start" ? data.supplier : null,
+        p_cost: ["start", "complete"].includes(action) ? data.cost : null,
+        p_expected_return: action === "start" ? data.expectedReturn : null,
+        p_notes: data.notes || null,
+      });
+      if (error) throw error;
+      await refreshAfterWrite(() =>
+        Promise.all([
+          loadRequests(),
+          loadEquipment(),
+          loadMovements(),
+          loadMaintenanceCosts(),
+        ]),
+      );
     } else {
-      setRequests((v) => v.map((r) => (r.id === id ? { ...r, status } : r)));
+      const next = localMaintenanceTransition(
+        { requests, items, movements, records: maintenanceRecords },
+        id,
+        action,
+        data,
+      );
+      setRequests(next.requests);
+      setItems(next.items);
+      setMovements(next.movements);
+      setMaintenanceRecords(next.records);
     }
     setNotice(
-      status === "Aprovada"
-        ? "Solicitação aprovada pelo Suprimentos."
-        : "Solicitação reprovada pelo Suprimentos.",
+      {
+        approve: "Solicitação aprovada pelo Suprimentos.",
+        reject: "Solicitação reprovada.",
+        start: "Envio registrado. Equipamento em manutenção.",
+        complete: "Retorno registrado e custo lançado.",
+      }[action],
     );
+    return true;
   }
 
   async function submitRequest(e) {
@@ -1150,13 +1206,17 @@ function Workspace({ user, signOut }) {
       (i) =>
         i.id === requestForm.equipmentId &&
         i.quantidade === undefined &&
-        i.status !== "Baixado",
+        !["Baixado", "Em manutenção"].includes(i.status),
     );
     const description = requestForm.description.trim();
     if (!asset || !description) {
       setNotice("Selecione um equipamento e descreva o problema.");
       return;
     }
+    if (
+      requests.some((r) => r.equipmentId === asset.id && activeMaintenance(r))
+    )
+      throw new Error("Já existe uma manutenção pendente deste equipamento.");
     if (hasSupabase) {
       const { error } = await supabase.from("maintenance_requests").insert({
         equipment_id: asset.id,
@@ -1171,6 +1231,8 @@ function Workspace({ user, signOut }) {
       setRequests((v) => [
         {
           id: newId("SOL"),
+          equipmentId: asset.id,
+          assetTag: asset.patrimonio,
           equipment: asset.nome,
           origin: asset.obra,
           description,
@@ -1663,73 +1725,26 @@ function Workspace({ user, signOut }) {
             />
           )}
           {page === "Manutenções" && (
-            <section className="panel">
-              <div className="panel-head">
-                <div>
-                  <h3>Fila de solicitações</h3>
-                  <p>Somente Suprimentos pode aprovar ou reprovar.</p>
-                  {manage && (
-                    <button
-                      className="text-button"
-                      onClick={() => setPage("Análise patrimonial")}
-                    >
-                      Consultar manutenções realizadas e custos
-                    </button>
-                  )}
-                </div>
-                {operate && (
-                  <button
-                    className="primary"
-                    onClick={() => setModal("request")}
-                  >
-                    <Plus size={16} /> Nova solicitação
-                  </button>
-                )}
-              </div>
-              {!requests.length && (
-                <div className="empty">Nenhuma solicitação registrada.</div>
-              )}
-              {requests.map((r) => (
-                <div className="request wide" key={r.id}>
-                  <div className="request-top">
-                    <b>
-                      {r.id} — {r.equipment}
-                    </b>
-                    <span className="pill amber">{r.status}</span>
-                  </div>
-                  <p>{r.description}</p>
-                  <small>
-                    {r.origin} • {r.date}
-                    {r.urgency ? " • Urgência: " + r.urgency : ""}
-                  </small>
-                  {manage && pendingRequest(r) && (
-                    <div className="request-actions">
-                      <button
-                        className="approve"
-                        disabled={busy}
-                        onClick={() => guarded(decide)(r.id, "Aprovada")}
-                      >
-                        <CheckCircle2 size={14} /> Aprovar
-                      </button>
-                      <button
-                        className="reject"
-                        disabled={busy}
-                        onClick={() => guarded(decide)(r.id, "Reprovada")}
-                      >
-                        Reprovar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </section>
+            <MaintenanceWorkflow
+              requests={requests}
+              manage={manage}
+              operate={operate}
+              busy={busy}
+              onCreate={() => setModal("request")}
+              onAdvance={guarded(advanceMaintenance)}
+              onAnalysis={() => setPage("Análise patrimonial")}
+            />
           )}
           {page === "Relatórios" && !workRole && (
             <section className="panel">
               <div className="panel-head">
                 <div>
-                  <h3>Resumo patrimonial</h3>
-                  <p>Indicadores calculados com os registros disponíveis.</p>
+                  <h3>Resumo dos cadastros</h3>
+                  <p>
+                    Indicadores de todos os cadastros, incluindo registros
+                    agrupados históricos. Para os quantitativos da contagem
+                    física, consulte a aba Patrimônio.
+                  </p>
                 </div>
               </div>
               <div className="report-grid">
@@ -1772,10 +1787,10 @@ function Workspace({ user, signOut }) {
               </div>
               <div className="report-actions">
                 <button className="primary" onClick={() => exportCsv(items)}>
-                  <Download size={15} /> Exportar patrimônio completo (CSV)
+                  <Download size={15} /> Exportar cadastros gerais (CSV)
                 </button>
                 <button className="secondary" onClick={() => openList()}>
-                  Revisar bens
+                  Ver patrimônio e contagem física
                 </button>
               </div>
               <p className="muted note">
@@ -2466,7 +2481,12 @@ function Workspace({ user, signOut }) {
                 <option value="">Selecione o equipamento</option>
                 {items
                   .filter(
-                    (i) => i.quantidade === undefined && i.status !== "Baixado",
+                    (i) =>
+                      i.quantidade === undefined &&
+                      !["Baixado", "Em manutenção"].includes(i.status) &&
+                      !requests.some(
+                        (r) => r.equipmentId === i.id && activeMaintenance(r),
+                      ),
                   )
                   .map((i) => (
                     <option key={i.id} value={i.id}>

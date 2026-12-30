@@ -46,7 +46,7 @@ export default function OverviewDashboard({
       <div className="dashboard-stats">
         <DashboardStat
           icon={Package}
-          label="Registros cadastrados"
+          label="Cadastros gerais"
           value={total}
           tone="blue"
           onClick={() => openList()}
@@ -153,7 +153,10 @@ export default function OverviewDashboard({
           <div className="panel-head">
             <div>
               <h3>Patrimônio por localização</h3>
-              <p>Distribuição de registros por localização</p>
+              <p>
+                Distribuição de cadastros gerais por localização (não é contagem
+                física).
+              </p>
             </div>
           </div>
           <div className="dashboard-bars">
