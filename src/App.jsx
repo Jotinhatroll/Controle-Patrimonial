@@ -498,7 +498,9 @@ function Workspace({ user, signOut }) {
     const data = await fetchAll(() =>
       supabase
         .from("maintenance_requests")
-        .select("*, equipment(name, asset_tag, serial_number), jobs(name)")
+        .select(
+          "*, equipment(name, asset_tag, serial_number), jobs:jobs!maintenance_requests_job_id_fkey(name)",
+        )
         .order("requested_at", { ascending: false })
         .order("id"),
     );

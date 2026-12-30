@@ -338,3 +338,12 @@ test("Demo: fluxo inteiro e deduplicação de custo", () => {
   assert.throws(() => change("complete", { cost: 5, notes: "Reparo" }));
   assert.equal(s.records.length, 1);
 });
+
+test("consulta de manutenções identifica a obra de origem explicitamente", () => {
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.match(app, /jobs:jobs!maintenance_requests_job_id_fkey\(name\)/);
+  assert.doesNotMatch(
+    app,
+    /equipment\(name, asset_tag, serial_number\), jobs\(name\)/,
+  );
+});
