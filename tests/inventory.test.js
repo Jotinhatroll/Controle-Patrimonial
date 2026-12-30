@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildProductRows } from "../src/lib/domain.js";
+import {
+  categories,
+  groupName,
+  metrics,
+  splitRows,
+} from "../src/lib/inventory.js";
+
+test("grupo cadastrado é prioritário e itens genéricos são classificados sem alterar o cadastro", () => {
+  const a = Object.freeze({
+    nome: "ALICATE",
+    grupo: "Elétrica predial",
+    categoria: "Ferramenta",
+  });
+  assert.equal(groupName(a), "Elétrica predial");
+  const names = [
+    "ALAVANCA DE FERRO",
+    "Furadeira",
+    "Betoneira",
+    "Capacete",
+    "BARROTE METÁLICO DE ESCORAMENTO",
+    "Nível a laser",
+    "BALDE - AÇO 12 LITROS",
+  ];
+  assert.deepEqual(
+    names.map((nome) => groupName({ nome, categoria: "Ferramenta" })),
+    categories,
+  );
+  assert.equal(
+    groupName({ nome: "Mesa", categoria: "Mobiliário" }),
+    "Mobiliário",
+  );
+});
+const items = [
+  {
+    id: "1",
+    nome: "Chave",
+    obra: "Praça",
+    status: "Disponível",
+    grupo: "Oficina",
+  },
+  {
+    id: "2",
+    nome: "Chave",
+    obra: "Praça",
+    status: "Cadastrado",
+    grupo: "Almoxarifado",
+    quantidade: 8,
+    noEstoque: 5,
+    emUso: 3,
+  },
+  {
+    id: "3",
+    nome: "Chave",
+    obra: "Marista",
+    status: "Em obra",
+    grupo: "Oficina",
+  },
+  {
+    id: "4",
+    nome: "Chave",
+    obra: "Praça",
+    status: "Em manutenção",
+    grupo: "Oficina",
+  },
+];
+test("produto, grupo e obra preservam as quantidades de bens com e sem plaqueta", () => {
+  assert.deepEqual(metrics(items), [11, 6, 4, 1]);
+  assert.equal(buildProductRows(items, []).length, 2);
+  const rows = buildProductRows(items, [], groupName).map((r) => ({
+    ...r,
+    group: groupName(r),
+  }));
+  assert.equal(rows.length, 3);
+  assert.deepEqual(
+    splitRows(rows, false).map((g) => [g.label, g.total, g.stock]),
+    [
+      ["Almoxarifado", 8, 5],
+      ["Oficina", 3, 1],
+    ],
+  );
+  assert.deepEqual(
+    splitRows(rows, true).map((g) => [g.label, g.total, g.stock]),
+    [
+      ["Marista", 1, 0],
+      ["Praça", 10, 6],
+    ],
+  );
+});
+test("somente obras recebidas aparecem e saldo desconhecido permanece desconhecido", () => {
+  const rows = buildProductRows(
+    [
+      {
+        id: "9",
+        nome: "Teste",
+        obra: "Marista",
+        status: "Cadastrado",
+        quantidade: 0,
+      },
+    ],
+    [],
+  );
+  const sections = splitRows(rows, true);
+  assert.equal(sections.length, 1);
+  assert.equal(sections[0].known, false);
+  assert.equal(sections[0].total, 0);
+});

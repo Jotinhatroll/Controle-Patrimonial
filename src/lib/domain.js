@@ -115,7 +115,7 @@ const dateTime = (value) => {
   const date = Date.parse(value ?? "");
   return Number.isFinite(date) ? date : -Infinity;
 };
-export function buildProductRows(items, movements) {
+export function buildProductRows(items, movements, classify) {
   const latestByAsset = new Map();
   for (const m of movements) {
     if (dateTime(m.date) > dateTime(latestByAsset.get(m.equipmentId)))
@@ -123,7 +123,11 @@ export function buildProductRows(items, movements) {
   }
   const groups = new Map();
   for (const item of items) {
-    const key = JSON.stringify([item.obra, item.nome]);
+    const key = JSON.stringify(
+      classify
+        ? [item.obra, item.nome, classify(item)]
+        : [item.obra, item.nome],
+    );
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(item);
   }
@@ -160,7 +164,9 @@ export function buildProductRows(items, movements) {
             sum +
             Number(
               item.emUso ??
-                (["em obra", "em_obra"].includes(status(item)) ? 1 : 0),
+                (["em obra", "em_obra"].includes(status(item))
+                  ? (item.quantidade ?? 1)
+                  : 0),
             ),
           0,
         ),
@@ -169,7 +175,9 @@ export function buildProductRows(items, movements) {
             sum +
             Number(
               item.noEstoque ??
-                (["disponível", "disponivel"].includes(status(item)) ? 1 : 0),
+                (["disponível", "disponivel"].includes(status(item))
+                  ? (item.quantidade ?? 1)
+                  : 0),
             ),
           0,
         ),

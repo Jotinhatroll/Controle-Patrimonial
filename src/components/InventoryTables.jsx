@@ -70,65 +70,6 @@ export function EquipmentTable({
   );
 }
 
-export function ProductTable({ items, onSelect }) {
-  const dateLabel = (date) =>
-    date
-      ? new Date(date).toLocaleString("pt-BR", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : "—";
-  return (
-    <div className="table-wrap product-table-wrap">
-      <table className="product-table">
-        <thead>
-          <tr>
-            <th>Produto</th>
-            <th>Obra</th>
-            <th>Total</th>
-            <th>Ativo</th>
-            <th>No Estoque</th>
-            <th>Última Movimentação</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr
-              key={item.key}
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  onSelect(item);
-                }
-              }}
-              onClick={() => onSelect(item)}
-            >
-              <td className="product-name">{item.nome}</td>
-              <td>{item.obra}</td>
-              <td>{item.total}</td>
-              <td>
-                <span
-                  className={`product-active ${item.active ? "is-active" : "is-inactive"}`}
-                >
-                  {item.active ? "sim" : "não"}
-                </span>
-              </td>
-              <td>{item.inventoryIsKnown ? item.inStock : "—"}</td>
-              <td>{dateLabel(item.latestMovement)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {items.length === 0 && (
-        <div className="empty">Nenhum produto encontrado.</div>
-      )}
-    </div>
-  );
-}
-
 export function MovementTable({
   movements,
   emptyMessage = "Nenhuma movimentação registrada.",

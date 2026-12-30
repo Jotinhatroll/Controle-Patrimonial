@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 112" fill="none">
+ <defs>
+  <linearGradient id="roof" x1="0" x2=".8" y2="1"><stop stop-color="#89f4d0"/><stop offset="1" stop-color="#15b990"/></linearGradient>
+  <linearGradient id="front" x1=".3" x2=".6" y2=".96"><stop stop-color="#c1f9e9"/><stop offset="1" stop-color="#61dbb7"/></linearGradient>
+  <linearGradient id="side" x1="0" x2="1" y2=".35"><stop stop-color="#11ad87"/><stop offset="1" stop-color="#048063"/></linearGradient>
+  <linearGradient id="door" x1="0" x2="1" y2="1"><stop stop-color="#05664f"/><stop offset="1" stop-color="#12a680"/></linearGradient>
+  <linearGradient id="face" x1="0" x2=".5" y2="1"><stop stop-color="#66e5bd"/><stop offset="1" stop-color="#25bc91"/></linearGradient>
+  <filter id="blur" x="-50%" y="-60%" width="200%" height="250%"><feGaussianBlur stdDeviation="4"/></filter>
+  <g id="box">
+   <path d="m0 0 13 6 13-6v14l-13 6-13-6Z" fill="url(#side)"/>
+   <path d="m0 0 13 6v14l-13-6Z" fill="url(#face)"/>
+   <path d="m0 0 13-6 13 6-13 6Z" fill="#99f4d7"/>
+   <path d="M5 2.3 18-3.7l3.3 1.6-13 6v4.4L5 6.7Z" fill="#e4fff3"/>
+   <path d="m0 0 13 6 13-6" stroke="#e0fff5" stroke-width=".7"/>
+  </g>
+ </defs>
+ <path d="m9 78 53-18 63 25-44 20-34-2Z" filter="url(#blur)" fill="#00ad89" opacity=".26"/>
+ <path d="m19 43 32-25 30 34v47L19 75Z" fill="url(#front)"/>
+ <path d="m81 52 34-15v45L81 99Z" fill="url(#side)"/>
+ <path d="M89 54v35m8-39v35m8-38v34" stroke="#67dfb9" stroke-width="2.4" opacity=".34"/>
+ <path d="M19 70 81 94v5L19 75Z" fill="#14b38b"/>
+ <path d="M81 94 115 77v5L81 99Z" fill="#057258"/>
+ <path d="M30 80V47q0-2 2-1l37 14q2 1 2 3v32" fill="#edfff6"/>
+ <path d="M34 81V53l33 13v28Z" fill="url(#door)"/>
+ <path d="m34 53 33 13v9L34 62Z" fill="#36c299"/>
+ <path d="m34 56 33 13m-33-9 33 13" stroke="#84eacd" stroke-width="1.4"/>
+ <path d="m14 37 32-21q3-2 6 2l33 43v6L50 25q-1.2-1.6-3-.4L14 44Z" fill="#13b68b"/>
+ <path d="M14 37 46 15q2-1 4.5-2L81 2q2-1 4 1l-35 14L15 39Z" fill="#a5f8d8"/>
+ <path d="M48 15 81 2q3-1 5 1.6l34 40.5-35 17Z" fill="url(#roof)"/>
+ <path d="m85 60 35-16v7L85 67Z" fill="#079375"/>
+ <path d="M14 38 46 16q2-1.5 4 .8L85 60l34-16" stroke="#d4fff2" stroke-width="1.5" stroke-linejoin="round"/>
+ <path d="m59 14 32 39M67 11l32 38M75 8l32 38M82 5l32 38" stroke="#e3fff4" stroke-width="1.9" opacity=".46"/>
+ <use href="#box" x="31" y="76"/>
+ <use href="#box" x="16" y="84"/>
+ <use href="#box" x="46" y="84"/>
+ <use href="#box" x="31" y="68"/>
+</svg>

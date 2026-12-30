@@ -1,21 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, hasSupabase, configurationError } from "./supabase";
 import {
-  Boxes,
   LayoutDashboard,
   Package,
   Wrench,
   FileBarChart,
   Users,
-  Search,
   Plus,
-  Bell,
-  LogOut,
   ArrowRightLeft,
   CheckCircle2,
   X,
   Save,
-  RefreshCw,
   Download,
   ClipboardCheck,
   Activity,
@@ -31,8 +26,6 @@ import {
   downloadCsv,
   readLocalArray,
   validateEquipment,
-  buildProductRows,
-  filterEquipment,
   newId,
   canManage,
   canOperate,
@@ -45,11 +38,10 @@ import {
 import { fetchAll } from "./lib/data.js";
 import TransferRequests from "./components/TransferRequests.jsx";
 import AuditItem from "./components/AuditItem.jsx";
-import {
-  EquipmentTable,
-  ProductTable,
-  MovementTable,
-} from "./components/InventoryTables.jsx";
+import { MovementTable } from "./components/InventoryTables.jsx";
+import WorkspaceHeader from "./components/WorkspaceHeader.jsx";
+import Inventory from "./components/Inventory.jsx";
+import { categories, groupName, compare } from "./lib/inventory.js";
 import OverviewDashboard from "./components/OverviewDashboard.jsx";
 import AssetAnalysis from "./components/AssetAnalysis.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
@@ -64,6 +56,7 @@ function exportCsv(items) {
     ["patrimonio", "Patrimônio"],
     ["nome", "Equipamento"],
     ["marca", "Marca"],
+    ["grupoExibido", "Grupo"],
     ["obra", "Localização"],
     ["quantidade", "Quantidade"],
     ["emUso", "Em uso"],
@@ -73,7 +66,12 @@ function exportCsv(items) {
     ["observacao", "Observação"],
   ];
   downloadCsv(
-    [cols.map((c) => c[1]), ...items.map((x) => cols.map((c) => x[c[0]]))],
+    [
+      cols.map((c) => c[1]),
+      ...items.map((x) =>
+        cols.map(([key]) => (key === "grupoExibido" ? groupName(x) : x[key])),
+      ),
+    ],
     "patrimonio-" + new Date().toISOString().slice(0, 10) + ".csv",
   );
 }
@@ -197,7 +195,7 @@ function Workspace({ user, signOut }) {
   const [page, setPage] = useState(() =>
     new URLSearchParams(window.location.search).get("tab") === "usuarios"
       ? "Usuários"
-      : "Visão geral",
+      : "Patrimônio",
   );
   const [items, setItems] = useState(() => {
     if (hasSupabase) return [];
@@ -214,7 +212,7 @@ function Workspace({ user, signOut }) {
   const [requests, setRequests] = useState(() =>
     hasSupabase ? [] : readLocalArray("patrimonio-requests", localDemoRequests),
   );
-  const [search, setSearch] = useState("");
+  const [initialIssue, setInitialIssue] = useState(null);
   const [modal, setModal] = useState("");
   const [form, setForm] = useState(initialEquipmentForm);
   const [movementForm, setMovementForm] = useState({
@@ -233,8 +231,6 @@ function Workspace({ user, signOut }) {
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const actionLock = useRef(false);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [productFilter, setProductFilter] = useState(null);
   const [requestForm, setRequestForm] = useState({
     equipmentId: "",
     description: "",
@@ -278,9 +274,6 @@ function Workspace({ user, signOut }) {
       return runAction(() => fn(...args));
     };
   const [selected, setSelected] = useState(null);
-  const [view, setView] = useState("produto");
-  const [locFilter, setLocFilter] = useState("");
-  const [issue, setIssue] = useState("");
   const [editForm, setEditForm] = useState({});
   const [audits, setAudits] = useState(() =>
     hasSupabase ? [] : readLocalArray("patrimonio-audits", []),
@@ -1190,18 +1183,20 @@ function Workspace({ user, signOut }) {
     [items],
   );
   const dupTags = useMemo(() => duplicateTags(items), [items]);
-  const clearFilters = () => {
-    setSearch("");
-    setLocFilter("");
-    setIssue("");
-    setStatusFilter("");
-    setProductFilter(null);
+  const groupOptions = useMemo(
+    () => [...new Set(items.map(groupName))].sort(compare),
+    [items],
+  );
+  const navigate = (name) => {
+    setPage(name);
+    setInitialIssue(null);
+    setModal("");
+    setSelected(null);
+    window.scrollTo(0, 0);
   };
   const openList = (kind = "") => {
-    clearFilters();
-    setIssue(kind);
-    setView("unidade");
-    setPage("Patrimônio");
+    navigate("Patrimônio");
+    setInitialIssue(kind);
   };
   const pending = requests.filter(pendingRequest).length;
   const field = (f, set, key, label, props = {}) => (
@@ -1223,18 +1218,6 @@ function Workspace({ user, signOut }) {
         Já existe outro bem com a plaqueta {tag}.
       </p>
     );
-  const filtered = useMemo(
-    () =>
-      filterEquipment(items, {
-        query: search,
-        location: locFilter,
-        issue,
-        status: statusFilter,
-        product: productFilter,
-        duplicates: dupTags,
-      }),
-    [items, search, locFilter, issue, statusFilter, productFilter, dupTags],
-  );
   const duplicated = items.filter(
     (x) => x.quantidade === undefined && dupTags.has(norm(x.patrimonio).trim()),
   ).length;
@@ -1250,13 +1233,6 @@ function Workspace({ user, signOut }) {
       (a, x) => a + (Number(x.valor ?? x.purchase_value) || 0),
       0,
     );
-  const filteredProducts = useMemo(
-    () =>
-      view === "produto" && page === "Patrimônio"
-        ? buildProductRows(filtered, movements)
-        : [],
-    [filtered, movements, view, page],
-  );
   const nav = workRole
     ? [
         ["Patrimônio", Package],
@@ -1274,6 +1250,7 @@ function Workspace({ user, signOut }) {
         ["Relatórios", FileBarChart],
         ["Usuários", Users],
       ];
+  const inventoryPage = page === "Patrimônio" || page === "Obras";
   if (!loaded)
     return (
       <div className="login">
@@ -1299,106 +1276,49 @@ function Workspace({ user, signOut }) {
       </div>
     );
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">
-            <Boxes size={22} />
-          </div>
-          <div>
-            <b>SUPRIMENTOS</b>
-            <small>GESTÃO PATRIMONIAL</small>
-          </div>
-        </div>
-        <div className="nav-label">MENU PRINCIPAL</div>
-        <nav>
-          {nav.map(([name, Icon]) => (
-            <button
-              key={name}
-              className={page === name ? "nav-item active" : "nav-item"}
-              disabled={busy}
-              onClick={() => {
-                setPage(name);
-                setModal("");
-                setSelected(null);
-              }}
-            >
-              <Icon size={18} />
-              {name}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="user-mini">
-            <div className="avatar">S</div>
-            <div>
-              <b>{user?.email || "Equipe Suprimentos"}</b>
-              <small>
-                {hasSupabase
-                  ? "Perfil: " + (roleLabels[role] || role)
-                  : "Modo local"}
-              </small>
+    <div className="workspace-app">
+      <WorkspaceHeader
+        nav={nav}
+        page={page}
+        navigate={navigate}
+        user={user}
+        profile={profiles.find((p) => p.id === user?.id)}
+        role={roleLabels[role] || role}
+        pending={pending}
+        busy={busy}
+        logout={hasSupabase ? guarded(signOut) : null}
+      />
+      <main>
+        <div className={inventoryPage ? "inventory-content" : "content"}>
+          {inventoryPage ? (
+            <Inventory
+              key={page}
+              items={items}
+              movements={movements}
+              locations={locations}
+              dupTags={dupTags}
+              bySite={page === "Obras"}
+              initialIssue={initialIssue}
+              onNew={manage ? () => setModal("equipment") : null}
+              onSelect={setSelected}
+              exportCsv={exportCsv}
+              groups={groupOptions}
+            />
+          ) : (
+            <div className="page-heading">
+              <div>
+                <p className="eyebrow">CONTROLE E INTELIGÊNCIA</p>
+                <h1>{page}</h1>
+                <p className="muted">
+                  {page === "Visão geral"
+                    ? "Acompanhe o patrimônio e as movimentações."
+                    : page === "Análise patrimonial"
+                      ? "Vida útil, depreciação e histórico de manutenções por equipamento."
+                      : "Consulte e gerencie as informações do departamento."}
+                </p>
+              </div>
             </div>
-          </div>
-          {hasSupabase && (
-            <button className="nav-item" onClick={guarded(signOut)}>
-              <LogOut size={17} /> Sair
-            </button>
           )}
-        </div>
-      </aside>
-      <main className="main">
-        <header className="topbar">
-          <div>
-            <span className="crumb">Suprimentos</span>
-            <span className="slash">/</span>
-            <b>{page}</b>
-          </div>
-          <div className="top-actions">
-            <span className="connection">
-              <i /> {hasSupabase ? "Conectado" : "Demonstração"}
-            </span>
-            <button
-              className="icon-btn"
-              title={`${pending} solicitações pendentes`}
-              aria-label={`${pending} solicitações pendentes`}
-              disabled={busy}
-              onClick={() => setPage("Manutenções")}
-            >
-              <Bell size={18} />
-              {pending > 0 && <span className="bell-badge">{pending}</span>}
-            </button>
-            {hasSupabase && (
-              <button
-                className="icon-btn mobile-logout"
-                disabled={busy}
-                aria-label="Sair"
-                onClick={guarded(signOut)}
-              >
-                <LogOut size={18} />
-              </button>
-            )}
-          </div>
-        </header>{" "}
-        <div className="content">
-          <div className="page-heading">
-            <div>
-              <p className="eyebrow">CONTROLE E INTELIGÊNCIA</p>
-              <h1>{page}</h1>
-              <p className="muted">
-                {page === "Visão geral"
-                  ? "Acompanhe o patrimônio e as movimentações."
-                  : page === "Análise patrimonial"
-                    ? "Vida útil, depreciação e histórico de manutenções por equipamento."
-                    : "Consulte e gerencie as informações do departamento."}
-              </p>
-            </div>
-            {page === "Patrimônio" && manage && (
-              <button className="primary" onClick={() => setModal("equipment")}>
-                <Plus size={17} /> Novo bem
-              </button>
-            )}
-          </div>
           {page === "Visão geral" && !workRole && (
             <OverviewDashboard
               dupCount={duplicated}
@@ -1409,7 +1329,7 @@ function Workspace({ user, signOut }) {
               costs={costs}
               openList={openList}
               onSelect={setSelected}
-              setPage={setPage}
+              setPage={navigate}
               decide={guarded(decide)}
               manage={manage}
               busy={busy}
@@ -1428,126 +1348,6 @@ function Workspace({ user, signOut }) {
                 setModal("equipment");
               }}
             />
-          )}
-          {page === "Patrimônio" && (
-            <section className="panel inventory-panel">
-              <div className="panel-head">
-                <div>
-                  <h3>Ferramentas e bens</h3>
-                  <p>
-                    {filtered.length} de {items.length} registros
-                    {locFilter ? ` em ${locFilter}` : ""}
-                  </p>
-                </div>
-                <div
-                  className="view-toggle"
-                  role="group"
-                  aria-label="Modo de visualização"
-                >
-                  <button
-                    className={view === "produto" ? "active" : ""}
-                    onClick={() => {
-                      setView("produto");
-                      setProductFilter(null);
-                    }}
-                  >
-                    Por produto
-                  </button>
-                  <button
-                    className={view === "unidade" ? "active" : ""}
-                    onClick={() => setView("unidade")}
-                  >
-                    Por unidade
-                  </button>
-                </div>
-              </div>
-              <div className="toolbar">
-                <div className="search">
-                  <Search size={17} />
-                  <input
-                    aria-label="Buscar"
-                    placeholder="Buscar produto, plaqueta, marca ou observação..."
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setProductFilter(null);
-                    }}
-                  />
-                </div>
-                <select
-                  className="filter-select"
-                  aria-label="Filtrar por localização"
-                  value={locFilter}
-                  onChange={(e) => {
-                    setLocFilter(e.target.value);
-                    setProductFilter(null);
-                  }}
-                >
-                  <option value="">Todas as localizações</option>
-                  {locations.map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
-                </select>
-                <select
-                  className="filter-select"
-                  aria-label="Filtrar por pendência"
-                  value={issue}
-                  onChange={(e) => {
-                    setIssue(e.target.value);
-                    if (e.target.value) setView("unidade");
-                  }}
-                >
-                  <option value="">Todos os cadastros</option>
-                  <option value="obs">Com observação</option>
-                  <option value="dup">Plaqueta repetida</option>
-                  <option value="notag">Sem plaqueta</option>
-                  <option value="nomarca">Sem marca</option>
-                </select>
-                <select
-                  className="filter-select"
-                  aria-label="Filtrar por situação"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  <option value="">Todas as situações</option>
-                  {[...new Set(items.map((i) => i.status))].sort().map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-                <button className="secondary" onClick={clearFilters}>
-                  <RefreshCw size={15} /> Limpar
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() => exportCsv(filtered)}
-                  disabled={!filtered.length}
-                >
-                  <Download size={15} /> Exportar CSV
-                </button>
-              </div>
-              {view === "produto" ? (
-                <ProductTable
-                  items={filteredProducts}
-                  onSelect={(p) => {
-                    setView("unidade");
-                    setSearch(p.nome);
-                    setProductFilter(p.nome);
-                    setLocFilter(p.obra || "");
-                  }}
-                />
-              ) : (
-                <EquipmentTable
-                  items={filtered}
-                  onSelect={setSelected}
-                  dupTags={dupTags}
-                />
-              )}
-              <p className="muted note">
-                {view === "produto"
-                  ? "Clique em um produto para ver cada unidade e sua plaqueta."
-                  : "Clique em uma unidade para abrir a ficha e registrar movimentações."}
-              </p>
-            </section>
           )}
           {page === "Movimentações" && !workRole && (
             <section className="panel">
@@ -1928,6 +1728,11 @@ function Workspace({ user, signOut }) {
           )}
         </div>
       </main>
+      <datalist id="inventory-groups">
+        {[...new Set([...categories, ...groupOptions])].map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
       {modal === "equipment" && (
         <div className="overlay">
           <form
@@ -2018,6 +1823,7 @@ function Workspace({ user, signOut }) {
                     <label>
                       Grupo
                       <input
+                        list="inventory-groups"
                         value={form.grupo}
                         onChange={(e) =>
                           setForm({ ...form, grupo: e.target.value })
