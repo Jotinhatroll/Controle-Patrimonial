@@ -16,31 +16,6 @@ import warehouse from "../art/warehouse.svg";
 import tools from "../art/tools.svg";
 export const pictures = [boxes, warehouse, hat, tools];
 
-export function Logo() {
-  return (
-    <svg
-      width="35"
-      height="37"
-      viewBox="0 0 36 38"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M16.4 1.4a3.3 3.3 0 0 1 3.2 0l14.7 8.2L18 18.7 1.7 9.6z"
-        fill="#4285ff"
-      />
-      <path
-        d="M1.7 12.9 16.5 21v15.9L3.3 29.5a3.1 3.1 0 0 1-1.6-2.8Z"
-        fill="#155ae6"
-      />
-      <path d="M34.3 12.9 19.5 21v6.6l14.8-8.3Z" fill="#123ba5" />
-      <path
-        d="M34.3 22.3 19.5 30.6v6.3l13.2-7.4a3.1 3.1 0 0 0 1.6-2.8Z"
-        fill="#2368f3"
-      />
-    </svg>
-  );
-}
 const groups = [Wrench, Drill, Cog, HardHat, Building2, Ruler, Boxes];
 export function GroupIcon({ group, site = false }) {
   const idx = categoryNames.indexOf(group);

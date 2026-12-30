@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, hasSupabase, configurationError } from "./supabase";
 import {
+  Boxes,
   LayoutDashboard,
   Package,
   Wrench,
   FileBarChart,
   Users,
   Plus,
+  Bell,
+  LogOut,
   ArrowRightLeft,
   CheckCircle2,
   X,
@@ -39,9 +42,8 @@ import { fetchAll } from "./lib/data.js";
 import TransferRequests from "./components/TransferRequests.jsx";
 import AuditItem from "./components/AuditItem.jsx";
 import { MovementTable } from "./components/InventoryTables.jsx";
-import WorkspaceHeader from "./components/WorkspaceHeader.jsx";
 import Inventory from "./components/Inventory.jsx";
-import { categories, groupName, compare } from "./lib/inventory.js";
+import { groupName } from "./lib/inventory.js";
 import OverviewDashboard from "./components/OverviewDashboard.jsx";
 import AssetAnalysis from "./components/AssetAnalysis.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
@@ -50,13 +52,13 @@ import { validateAcquisition, todayISO } from "./lib/analysis.js";
 
 const demo = importedAssets;
 const localDemoRequests = [];
-function exportCsv(items) {
+function exportCsv(items, includeGroup = false) {
   const cols = [
     ["id", "ID interno"],
     ["patrimonio", "Patrimônio"],
     ["nome", "Equipamento"],
     ["marca", "Marca"],
-    ["grupoExibido", "Grupo"],
+    ...(includeGroup ? [["grupoExibido", "Grupo"]] : []),
     ["obra", "Localização"],
     ["quantidade", "Quantidade"],
     ["emUso", "Em uso"],
@@ -195,7 +197,7 @@ function Workspace({ user, signOut }) {
   const [page, setPage] = useState(() =>
     new URLSearchParams(window.location.search).get("tab") === "usuarios"
       ? "Usuários"
-      : "Patrimônio",
+      : "Visão geral",
   );
   const [items, setItems] = useState(() => {
     if (hasSupabase) return [];
@@ -1183,20 +1185,9 @@ function Workspace({ user, signOut }) {
     [items],
   );
   const dupTags = useMemo(() => duplicateTags(items), [items]);
-  const groupOptions = useMemo(
-    () => [...new Set(items.map(groupName))].sort(compare),
-    [items],
-  );
-  const navigate = (name) => {
-    setPage(name);
-    setInitialIssue(null);
-    setModal("");
-    setSelected(null);
-    window.scrollTo(0, 0);
-  };
   const openList = (kind = "") => {
-    navigate("Patrimônio");
     setInitialIssue(kind);
+    setPage("Patrimônio");
   };
   const pending = requests.filter(pendingRequest).length;
   const field = (f, set, key, label, props = {}) => (
@@ -1250,7 +1241,6 @@ function Workspace({ user, signOut }) {
         ["Relatórios", FileBarChart],
         ["Usuários", Users],
       ];
-  const inventoryPage = page === "Patrimônio" || page === "Obras";
   if (!loaded)
     return (
       <div className="login">
@@ -1276,33 +1266,102 @@ function Workspace({ user, signOut }) {
       </div>
     );
   return (
-    <div className="workspace-app">
-      <WorkspaceHeader
-        nav={nav}
-        page={page}
-        navigate={navigate}
-        user={user}
-        profile={profiles.find((p) => p.id === user?.id)}
-        role={roleLabels[role] || role}
-        pending={pending}
-        busy={busy}
-        logout={hasSupabase ? guarded(signOut) : null}
-      />
-      <main>
-        <div className={inventoryPage ? "inventory-content" : "content"}>
-          {inventoryPage ? (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark">
+            <Boxes size={22} />
+          </div>
+          <div>
+            <b>SUPRIMENTOS</b>
+            <small>GESTÃO PATRIMONIAL</small>
+          </div>
+        </div>
+        <div className="nav-label">MENU PRINCIPAL</div>
+        <nav>
+          {nav.map(([name, Icon]) => (
+            <button
+              key={name}
+              className={page === name ? "nav-item active" : "nav-item"}
+              disabled={busy}
+              onClick={() => {
+                setInitialIssue(null);
+                setPage(name);
+                setModal("");
+                setSelected(null);
+              }}
+            >
+              <Icon size={18} />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="user-mini">
+            <div className="avatar">S</div>
+            <div>
+              <b>{user?.email || "Equipe Suprimentos"}</b>
+              <small>
+                {hasSupabase
+                  ? "Perfil: " + (roleLabels[role] || role)
+                  : "Modo local"}
+              </small>
+            </div>
+          </div>
+          {hasSupabase && (
+            <button className="nav-item" onClick={guarded(signOut)}>
+              <LogOut size={17} /> Sair
+            </button>
+          )}
+        </div>
+      </aside>
+      <main className="main">
+        <header className="topbar">
+          <div>
+            <span className="crumb">Suprimentos</span>
+            <span className="slash">/</span>
+            <b>{page}</b>
+          </div>
+          <div className="top-actions">
+            <span className="connection">
+              <i /> {hasSupabase ? "Conectado" : "Demonstração"}
+            </span>
+            <button
+              className="icon-btn"
+              title={`${pending} solicitações pendentes`}
+              aria-label={`${pending} solicitações pendentes`}
+              disabled={busy}
+              onClick={() => setPage("Manutenções")}
+            >
+              <Bell size={18} />
+              {pending > 0 && <span className="bell-badge">{pending}</span>}
+            </button>
+            {hasSupabase && (
+              <button
+                className="icon-btn mobile-logout"
+                disabled={busy}
+                aria-label="Sair"
+                onClick={guarded(signOut)}
+              >
+                <LogOut size={18} />
+              </button>
+            )}
+          </div>
+        </header>{" "}
+        <div
+          className={page === "Patrimônio" ? "inventory-content" : "content"}
+        >
+          {page === "Patrimônio" ? (
             <Inventory
-              key={page}
+              key={initialIssue}
               items={items}
               movements={movements}
               locations={locations}
               dupTags={dupTags}
-              bySite={page === "Obras"}
               initialIssue={initialIssue}
               onNew={manage ? () => setModal("equipment") : null}
               onSelect={setSelected}
-              exportCsv={exportCsv}
-              groups={groupOptions}
+              exportCsv={(rows) => exportCsv(rows, true)}
             />
           ) : (
             <div className="page-heading">
@@ -1329,7 +1388,7 @@ function Workspace({ user, signOut }) {
               costs={costs}
               openList={openList}
               onSelect={setSelected}
-              setPage={navigate}
+              setPage={setPage}
               decide={guarded(decide)}
               manage={manage}
               busy={busy}
@@ -1728,11 +1787,6 @@ function Workspace({ user, signOut }) {
           )}
         </div>
       </main>
-      <datalist id="inventory-groups">
-        {[...new Set([...categories, ...groupOptions])].map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
       {modal === "equipment" && (
         <div className="overlay">
           <form
@@ -1823,7 +1877,9 @@ function Workspace({ user, signOut }) {
                     <label>
                       Grupo
                       <input
-                        list="inventory-groups"
+                        list={
+                          page === "Patrimônio" ? "inventory-groups" : undefined
+                        }
                         value={form.grupo}
                         onChange={(e) =>
                           setForm({ ...form, grupo: e.target.value })

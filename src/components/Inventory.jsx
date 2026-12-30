@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { buildProductRows, filterEquipment } from "../lib/domain.js";
 import {
+  categories,
   compare,
   displayName,
   groupName,
@@ -55,6 +56,7 @@ const reset = {
   product: null,
   group: "",
   metric: 0,
+  bySite: false,
 };
 const headers = [
   ["nome", "Produto"],
@@ -136,6 +138,22 @@ function Filters({ filters, items, groups, apply, close }) {
           </button>
         </div>
         <div className="fields">
+          <label className="field wide">
+            Agrupar por
+            <span className="select-wrap">
+              <select
+                aria-label="Agrupar por"
+                value={draft.bySite ? "obra" : "grupo"}
+                onChange={(e) =>
+                  setDraft({ ...draft, bySite: e.target.value === "obra" })
+                }
+              >
+                <option value="grupo">Grupo de produtos</option>
+                <option value="obra">Obra</option>
+              </select>
+              <ChevronDown size={16} />
+            </span>
+          </label>
           {field("group", "Grupo", "Todos os grupos", groups)}
           {field(
             "issue",
@@ -349,17 +367,20 @@ export default function Inventory({
   movements,
   locations,
   dupTags,
-  bySite,
   onNew,
   onSelect,
   exportCsv,
   initialIssue,
-  groups,
 }) {
   const [filters, setFilters] = useState({
     ...reset,
     issue: initialIssue || "",
   });
+  const bySite = filters.bySite;
+  const groups = useMemo(
+    () => [...new Set(items.map(groupName))].sort(compare),
+    [items],
+  );
   const [expanded, setExpanded] = useState(null);
   const [view, setView] = useState(initialIssue != null ? "unidade" : "grupo");
   const [sort, setSort] = useState(defaultSort);
@@ -405,7 +426,9 @@ export default function Inventory({
     () => (grouped ? splitRows(rows, bySite) : []),
     [rows, bySite, grouped],
   );
-  const hasFilters = Object.values(filters).some(Boolean);
+  const hasFilters = Object.entries(filters).some(
+    ([key, value]) => key !== "bySite" && value,
+  );
   const opened =
     expanded ??
     (hasFilters ? sections : sections.slice(0, 1)).map((g) => g.label);
@@ -418,6 +441,7 @@ export default function Inventory({
   };
   const chips = Object.entries(extra).filter(([, v]) => v);
   function apply(next) {
+    if (showFilters && next.bySite !== bySite) setView("grupo");
     setFilters(next);
     setExpanded(null);
     setShowFilters(false);
@@ -425,7 +449,7 @@ export default function Inventory({
   function changeMode(next) {
     setView(next);
     setSort(defaultSort);
-    apply(filters.product ? reset : filters);
+    apply(filters.product ? { ...reset, bySite } : filters);
   }
   function openProduct(row) {
     const matches = filtered.filter(
@@ -480,15 +504,16 @@ export default function Inventory({
   return (
     <div className="inv-ui">
       <ArtworkDefs />
+      <datalist id="inventory-groups">
+        {[...new Set([...categories, ...groups])].map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
       <div className="shell canvas">
         <div className="page-top">
           <div>
-            <h1>{bySite ? "Obras" : "Patrimônio"}</h1>
-            <p>
-              {bySite
-                ? "Consulte os bens e o estoque de cada obra."
-                : "Gerencie as ferramentas e os bens das suas obras."}
-            </p>
+            <h1>Patrimônio</h1>
+            <p>Gerencie as ferramentas e os bens das suas obras.</p>
           </div>
           <div className="page-actions">
             <button
@@ -532,7 +557,9 @@ export default function Inventory({
           <div className="panel-controls">
             <div className="panel-top">
               <div className="panel-title">
-                <h2>{bySite ? "Bens por obra" : "Ferramentas e bens"}</h2>
+                <h2>
+                  {bySite && grouped ? "Bens por obra" : "Ferramentas e bens"}
+                </h2>
                 <span className="count" aria-live="polite">
                   {number(rows.length)}{" "}
                   {rows.length === 1 ? "registro" : "registros"}
