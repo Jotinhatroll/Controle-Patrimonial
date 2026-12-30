@@ -22,7 +22,7 @@ test("grupo cadastrado é prioritário e itens genéricos são classificados sem
     "Betoneira",
     "Capacete",
     "BARROTE METÁLICO DE ESCORAMENTO",
-    "Nível a laser",
+    "Nível de bolha",
     "BALDE - AÇO 12 LITROS",
   ];
   assert.deepEqual(
@@ -175,4 +175,17 @@ test("fonte de energia distingue ferramentas e máquinas quando não há grupo d
     categories[1],
   );
   assert.equal(groupName({ nome: "Vibrador a gasolina" }), categories[2]);
+});
+
+test("níveis a laser são elétricos e proteções de laje e suportes ficam com os andaimes", () => {
+  for (const nome of ["Nível a laser giratório", "NIVEL LAZER - GRL"])
+    assert.equal(groupName({ nome }), "Ferramentas elétricas");
+  for (const nome of [
+    "Proteções de laje",
+    "Suporte metálico para bandeja salva vida",
+  ])
+    assert.equal(
+      groupName({ nome, stockCount: true }),
+      "Andaimes e escoramentos",
+    );
 });

@@ -12,7 +12,7 @@ export const categories = [
 
 const patterns = [
   /^(alavanca|alicate|arco de serra|chave(?! de impacto)|colher|desempenadeira(?! eletrica| (?:com|a) bateria)|enxada|espatula|formao|grampo|lima|machado|marreta|martelo(?! rompedor)|pa |pe de cabra|picareta|ponteiro|serrote|talhadeira|tesoura|torques|enxadao|cavadeira|facao|torno.morsa|passa fio)/,
-  /^(aparelho de solda|cortadora|esmerilhadeira|furadeira|lixadeira|martelete|parafusadeira|politriz|retifica|serra |soprador|tupia|vibrador|chave de impacto|rompedor eletrico|martelo rompedor|desempenadeira (?:eletrica|(?:com|a) bateria)|gravador eletrico|misturador eletrico|plaina|policorte)/,
+  /^(aparelho de solda|cortadora|esmerilhadeira|furadeira|lixadeira|martelete|parafusadeira|politriz|retifica|serra |soprador|tupia|vibrador|chave de impacto|rompedor eletrico|martelo rompedor|desempenadeira (?:eletrica|(?:com|a) bateria)|gravador eletrico|misturador eletrico|plaina|policorte|nivel (?:a )?la[sz]er)/,
   /^(aspirador|betoneira|bomba|compactador|compresss?or|cortador hidraulico|finca pino|gerador|guincho|lavadora|macarico|motor|maquina|talha |ventilador)/,
   /^(abafador|avental|bota |capacete|capuz|cinto|colete|luva|mascara|oculos|protetor|respirador|talabarte|trava.quedas|epi\b)/,
   /andaime|escora|barrote|mao francesa|guarda.corpo|forcado |piso metalico|plataforma de trabalho|sapata|viga metalica/,
