@@ -152,6 +152,8 @@ export function buildProductRows(items, movements, classify) {
       return {
         ...group[0],
         key,
+        recordCount: group.length,
+        missingTotal: group.some((item) => item.missingTotal),
         total: group.reduce(
           (sum, item) => sum + Number(item.quantidade ?? 1),
           0,

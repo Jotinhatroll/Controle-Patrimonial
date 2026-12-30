@@ -37,7 +37,7 @@ export function EquipmentTable({
                 <b>
                   {x.patrimonio ||
                     (x.quantidade !== undefined ? (
-                      `${x.quantidade} un.`
+                      `${x.quantidade} un.${x.missingTotal ? "*" : ""}`
                     ) : (
                       <span className="missing">Não identificado</span>
                     ))}

@@ -4,6 +4,7 @@ import { buildProductRows } from "../src/lib/domain.js";
 import {
   categories,
   groupName,
+  inventoryWithCounts,
   metrics,
   splitRows,
 } from "../src/lib/inventory.js";
@@ -75,6 +76,10 @@ test("produto, grupo e obra preservam as quantidades de bens com e sem plaqueta"
   }));
   assert.equal(rows.length, 3);
   assert.deepEqual(
+    splitRows(rows, true).map((g) => g.records),
+    [1, 3],
+  );
+  assert.deepEqual(
     splitRows(rows, false).map((g) => [g.label, g.total, g.stock]),
     [
       ["Almoxarifado", 8, 5],
@@ -106,4 +111,68 @@ test("somente obras recebidas aparecem e saldo desconhecido permanece desconheci
   assert.equal(sections.length, 1);
   assert.equal(sections[0].known, false);
   assert.equal(sections[0].total, 0);
+});
+
+test("a aba troca os saldos antigos pelos lotes sem perder bens com plaquetas repetidas ou ausentes", () => {
+  const units = ["A", "A", ""].map((patrimonio, index) => ({
+    ...items[0],
+    id: String(index),
+    patrimonio,
+  }));
+  const source = Object.freeze([...units, { ...items[1], id: "old" }]);
+  const counted = inventoryWithCounts(source, [
+    {
+      id: "lot",
+      product: "Escora",
+      jobs: { name: "Obra A" },
+      total_quantity: 20,
+      counted_quantity: 17,
+    },
+  ]);
+  assert.deepEqual(
+    counted.map((x) => x.id),
+    ["0", "1", "2", "lot"],
+  );
+  assert.equal(counted[3].obra, "Obra A");
+  assert.deepEqual(metrics(counted), [23, 20, 0, 0]);
+  assert.deepEqual(metrics(source), [11, 8, 3, 0]);
+  assert.deepEqual(inventoryWithCounts(source, []), units);
+});
+
+test("a ausência do total é indicada e usa a contagem, preservando total zero", () => {
+  const counted = inventoryWithCounts(
+    [],
+    [
+      {
+        id: "x",
+        product: "Peça",
+        jobs: { name: "Obra A" },
+        total_quantity: null,
+        counted_quantity: 8,
+      },
+      {
+        id: "y",
+        product: "Peça",
+        jobs: { name: "Obra B" },
+        total_quantity: 0,
+        counted_quantity: 2,
+      },
+    ],
+  );
+  assert.deepEqual(metrics(counted), [8, 10, 0, 0]);
+  const groups = splitRows(buildProductRows(counted, []), true);
+  assert.equal(groups[0].missingTotal, true);
+  assert.equal(groups[0].total, 8);
+  assert.equal(counted[1].missingTotal, false);
+  assert.equal(groups[1].total, 0);
+  assert.equal(groups[1].stock, 2);
+});
+
+test("fonte de energia distingue ferramentas e máquinas quando não há grupo definido", () => {
+  assert.equal(groupName({ nome: "Desempenadeira" }), categories[0]);
+  assert.equal(
+    groupName({ nome: "Desempenadeira com bateria" }),
+    categories[1],
+  );
+  assert.equal(groupName({ nome: "Vibrador a gasolina" }), categories[2]);
 });

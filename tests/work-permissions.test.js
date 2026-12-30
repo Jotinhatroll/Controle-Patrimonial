@@ -17,6 +17,7 @@ test("Praça e Marista isoladas; manutenção e transferência mediante aprovaç
     "migrations/20261222_user_review_notifications.sql",
     "migrations/20261222_work_role_enum.sql",
     "migrations/20261222_work_permissions_transfers.sql",
+    "migrations/20261230133109_inventory_stock_counts.sql",
   ])
     await db.exec(
       readFileSync(new URL("../supabase/" + file, import.meta.url), "utf8"),
@@ -66,6 +67,15 @@ test("Praça e Marista isoladas; manutenção e transferência mediante aprovaç
     "insert into public.equipment(id,name,current_job_id,status,details) values($1,'Praça A',$5,'em_obra','{}'),($2,'Marista A',$6,'em_obra','{}'),($3,'Manutenção',$5,'em_manutencao','{}'),($4,'Agrupado',$5,'em_obra','{\"quantidade\":4}')",
     [ep, em, blocked, grouped, jp, jm],
   );
+  await db.query(
+    "insert into public.inventory_stock_counts(job_id,product,total_quantity,counted_quantity) values ($1,'Exemplo A',null,2),($2,'Exemplo B',5,4)",
+    [jp, jm],
+  );
+  await db.exec("set role anon");
+  await assert.rejects(
+    db.query("select * from public.inventory_stock_counts"),
+    /permission denied/,
+  );
   await login(admin);
   for (const [u, r] of [
     [praca, "obra_praca"],
@@ -92,6 +102,20 @@ test("Praça e Marista isoladas; manutenção e transferência mediante aprovaç
     [admin, [ep, em, blocked, grouped]],
   ]) {
     await login(u);
+    const jobs = (
+      await db.query(
+        "select job_id from public.inventory_stock_counts order by job_id",
+      )
+    ).rows.map((x) => x.job_id);
+    assert.deepEqual(
+      jobs,
+      u === praca ? [jp] : u === marista ? [jm] : u === legacy ? [] : [jp, jm],
+    );
+    await assert.rejects(
+      db.query("update public.inventory_stock_counts set counted_quantity = 0"),
+      /permission denied/,
+    );
+
     assert.deepEqual(
       (await db.query("select id from public.equipment order by id")).rows.map(
         (x) => x.id,

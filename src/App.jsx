@@ -61,6 +61,7 @@ function exportCsv(items, includeGroup = false) {
     ...(includeGroup ? [["grupoExibido", "Grupo"]] : []),
     ["obra", "Localização"],
     ["quantidade", "Quantidade"],
+    ...(includeGroup ? [["contada", "Quantidade contada"]] : []),
     ["emUso", "Em uso"],
     ["noEstoque", "No estoque"],
     ["status", "Situação"],
@@ -71,7 +72,14 @@ function exportCsv(items, includeGroup = false) {
     [
       cols.map((c) => c[1]),
       ...items.map((x) =>
-        cols.map(([key]) => (key === "grupoExibido" ? groupName(x) : x[key])),
+        cols.map(([key]) => {
+          if (key === "grupoExibido") return groupName(x);
+          if (includeGroup && x.stockCount) {
+            if (key === "contada") return x.noEstoque;
+            if (key === "quantidade" && x.missingTotal) return "";
+          }
+          return x[key];
+        }),
       ),
     ],
     "patrimonio-" + new Date().toISOString().slice(0, 10) + ".csv",
@@ -1356,7 +1364,6 @@ function Workspace({ user, signOut }) {
               key={initialIssue}
               items={items}
               movements={movements}
-              locations={locations}
               dupTags={dupTags}
               initialIssue={initialIssue}
               onNew={manage ? () => setModal("equipment") : null}

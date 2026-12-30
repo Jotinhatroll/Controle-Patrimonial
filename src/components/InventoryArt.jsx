@@ -66,6 +66,73 @@ export function ProductIcon({ name, group }) {
   const light = name.includes("redonda");
   const crimp = name.includes("crimpador") || name.includes("hidráulico");
   const Generic = groups[categoryNames.indexOf(group)] ?? Hammer;
+  if (name.startsWith("Passa fio"))
+    return (
+      <span className="thumb">
+        <svg viewBox="0 0 44 44" width="36" height="36" aria-hidden="true">
+          <g transform="rotate(-30 22 22)" fill="none">
+            {[0, 2, 4, 6].map((offset) => (
+              <g key={offset}>
+                <ellipse
+                  cx="21"
+                  cy={19 + offset}
+                  rx="16"
+                  ry="12"
+                  stroke="#a24606"
+                  strokeWidth="3"
+                />
+                <ellipse
+                  cx="21"
+                  cy={18.5 + offset}
+                  rx="16"
+                  ry="12"
+                  stroke="#ffaf21"
+                  strokeWidth="1.7"
+                />
+              </g>
+            ))}
+            <path
+              d="M9 33Q19 42 35 31L41 27"
+              stroke="#e78c04"
+              strokeWidth="2.5"
+            />
+            <path
+              d="M7 11L11 20M32 24L36 33"
+              stroke="#263a52"
+              strokeWidth="5"
+            />
+            <path d="M36 31L42 26" stroke="url(#steel)" strokeWidth="3.5" />
+          </g>
+        </svg>
+      </span>
+    );
+  if (/^Torno.morsa/.test(name))
+    return (
+      <span className="thumb">
+        <svg viewBox="0 0 44 44" width="36" height="36" aria-hidden="true">
+          <path d="M10 34l18-4 9 4-2 4-15 3-10-3Z" fill="#1d3048" />
+          <path
+            d="M12 32l6-3V17l-5-3v-4l13-4 5 5v14l4 6-13 5Z"
+            fill="url(#blue)"
+          />
+          <path d="M20 20l11-7v12l-9 6Z" fill="#0a4481" />
+          <path d="M4 16l12-5 6 4-1 8 9-4v5l-17 8-7-5Z" fill="url(#blue)" />
+          <path
+            d="M3 14l12-5 7 4-12 5ZM15 7l9-4 9 5-10 4Z"
+            fill="url(#steel)"
+            stroke="#374860"
+            strokeWidth=".7"
+          />
+          <path d="M5 28l8-4" stroke="#384857" strokeWidth="6" />
+          <path
+            d="M3 21l6 15"
+            stroke="url(#steel)"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </svg>
+      </span>
+    );
   if (!crowbar && !pliers)
     return (
       <span className="thumb generic">

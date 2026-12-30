@@ -28,6 +28,7 @@ import {
   compare,
   displayName,
   groupName,
+  inventoryWithCounts,
   labels,
   metrics,
   number,
@@ -35,6 +36,8 @@ import {
   splitRows,
 } from "../lib/inventory.js";
 import { ArtworkDefs, GroupIcon, ProductIcon, pictures } from "./InventoryArt";
+import { hasSupabase, supabase } from "../supabase";
+import { fetchAll } from "../lib/data";
 import { EquipmentTable } from "./InventoryTables";
 
 const modes = [
@@ -267,7 +270,10 @@ function Results({ rows, sort, sortBy, unit, grouped, select, dupTags }) {
                         {displayName(row.obra) || "—"}
                       </span>
                     </td>
-                    <td className="total">{number(row.total)}</td>
+                    <td className="total">
+                      {number(row.total)}
+                      {row.missingTotal && <sup>*</sup>}
+                    </td>
                     <td className="inStock">
                       <span
                         className={
@@ -321,7 +327,7 @@ function Results({ rows, sort, sortBy, unit, grouped, select, dupTags }) {
             </>
           ) : (
             <>
-              Ver todos os {number(rows.length)} registros
+              Ver todos os {number(rows.length)} produtos
               <ChevronDown size={16} />
             </>
           )}
@@ -362,7 +368,129 @@ function Results({ rows, sort, sortBy, unit, grouped, select, dupTags }) {
   );
 }
 
-export default function Inventory({
+function CountDetails({ item, close }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const el = dialog.current;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-label="Contagem de estoque"
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === dialog.current) close();
+      }}
+    >
+      <div className="dialog-heading">
+        <h2>{displayName(item.nome)}</h2>
+        <button
+          className="icon-button"
+          onClick={close}
+          aria-label="Fechar contagem"
+        >
+          <X />
+        </button>
+      </div>
+      <dl className="stock-detail">
+        <dt>Obra</dt>
+        <dd>{displayName(item.obra)}</dd>
+        <dt>Grupo</dt>
+        <dd>{groupName(item)}</dd>
+        <dt>Quantidade total</dt>
+        <dd>{item.missingTotal ? "Não informada" : number(item.quantidade)}</dd>
+        <dt>Quantidade contada</dt>
+        <dd>{number(item.noEstoque)}</dd>
+        {!item.missingTotal && (
+          <>
+            <dt>Diferença entre total e contagem</dt>
+            <dd>{number(item.quantidade - item.noEstoque)}</dd>
+          </>
+        )}
+      </dl>
+    </dialog>
+  );
+}
+
+// Query the counted lots only while this page is open. All other modules still
+// receive their original equipment list and continue to use its existing IDs.
+export default function Inventory({ items: equipment, onSelect, ...props }) {
+  const [counts, setCounts] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [lot, setLot] = useState(null);
+  useEffect(() => {
+    if (!hasSupabase) return;
+    let active = true;
+    fetchAll(() =>
+      supabase
+        .from("inventory_stock_counts")
+        .select("id,job_id,product,total_quantity,counted_quantity,jobs(name)")
+        .order("id"),
+    )
+      .then((rows) => {
+        if (active) setCounts(rows);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  const items = useMemo(
+    () =>
+      counts === null ? equipment : inventoryWithCounts(equipment, counts),
+    [equipment, counts],
+  );
+  const locations = useMemo(
+    () => [...new Set(items.map((a) => a.obra).filter(Boolean))].sort(compare),
+    [items],
+  );
+  if (hasSupabase && counts === null)
+    return (
+      <div className="inv-ui">
+        <div className="shell canvas">
+          <h1>Patrimônio</h1>
+          {failed ? (
+            <div className="empty" role="alert">
+              <p>Não foi possível carregar as contagens de estoque.</p>
+              <button
+                className="btn"
+                onClick={() => {
+                  setFailed(false);
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : (
+            <p role="status">Carregando patrimônio…</p>
+          )}
+        </div>
+      </div>
+    );
+  return (
+    <>
+      <InventoryList
+        {...props}
+        items={items}
+        locations={locations}
+        onSelect={(item) => (item.stockCount ? setLot(item) : onSelect(item))}
+      />
+      {lot && (
+        <div className="inv-ui">
+          <CountDetails item={lot} close={() => setLot(null)} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function InventoryList({
   items,
   movements,
   locations,
@@ -389,6 +517,8 @@ export default function Inventory({
   const unit = view === "unidade",
     grouped = view === "grupo";
   const totals = useMemo(() => metrics(items), [items]);
+  const missingTotal = items.some((a) => a.missingTotal);
+  const hasCounts = items.some((a) => a.stockCount);
   const filtered = useMemo(() => {
     return filterEquipment(items, { ...filters, duplicates: dupTags }).filter(
       (item) =>
@@ -548,11 +678,24 @@ export default function Inventory({
               }
             >
               <span>{name}</span>
-              <strong>{number(totals[i])}</strong>
+              <strong>
+                {number(totals[i])}
+                {i === 0 && missingTotal && <sup>*</sup>}
+              </strong>
               <img alt="" src={pictures[i]} />
             </button>
           ))}
         </section>
+        {hasCounts && (
+          <p className="stock-note">
+            {missingTotal && (
+              <span>
+                * Onde falta o total, a soma usa a quantidade contada.{" "}
+              </span>
+            )}
+            O estoque soma os bens disponíveis e as unidades contadas nos lotes.
+          </p>
+        )}
         <section className="panel">
           <div className="panel-controls">
             <div className="panel-top">
@@ -561,8 +704,8 @@ export default function Inventory({
                   {bySite && grouped ? "Bens por obra" : "Ferramentas e bens"}
                 </h2>
                 <span className="count" aria-live="polite">
-                  {number(rows.length)}{" "}
-                  {rows.length === 1 ? "registro" : "registros"}
+                  {number(filtered.length)}{" "}
+                  {filtered.length === 1 ? "registro" : "registros"}
                 </span>
               </div>
               <div className="views" role="group" aria-label="Visualização">
@@ -695,10 +838,22 @@ export default function Inventory({
                     <ChevronRight className="group-arrow" size={18} />
                     <GroupIcon group={g.label} site={bySite} />
                     <span className="group-name">{g.label}</span>
-                    <span className="group-count">{number(g.rows.length)}</span>
+                    <span
+                      className="group-count"
+                      title={
+                        g.records === 1
+                          ? "1 registro"
+                          : number(g.records) + " registros"
+                      }
+                    >
+                      {number(g.records)}
+                    </span>
                     <span className="group-summary">
                       <span>
-                        <b>{number(g.total)}</b>{" "}
+                        <b>
+                          {number(g.total)}
+                          {g.missingTotal && <sup>*</sup>}
+                        </b>{" "}
                         {g.total === 1 ? "bem" : "bens"}
                       </span>
                       <span

@@ -11,18 +11,19 @@ export const categories = [
 ];
 
 const patterns = [
-  /^(alavanca|alicate|arco de serra|chave(?! de impacto)|colher|desempenadeira|enxada|espatula|formao|grampo|lima|machado|marreta|martelo|pa |pe de cabra|picareta|ponteiro|serrote|talhadeira|tesoura|torques|enxadao|cavadeira|facao)/,
-  /^(aparelho de solda|cortadora|esmerilhadeira|furadeira|lixadeira|martelete|parafusadeira|plaina eletrica|politriz|retifica|serra |soprador|tupia|vibrador|chave de impacto|rompedor eletrico)/,
-  /^(aspirador|betoneira|bomba|compactador|compressor|gerador|guincho|lavadora|macarico|motor|maquina|talha |ventilador)/,
+  /^(alavanca|alicate|arco de serra|chave(?! de impacto)|colher|desempenadeira(?! eletrica| (?:com|a) bateria)|enxada|espatula|formao|grampo|lima|machado|marreta|martelo(?! rompedor)|pa |pe de cabra|picareta|ponteiro|serrote|talhadeira|tesoura|torques|enxadao|cavadeira|facao|torno.morsa|passa fio)/,
+  /^(aparelho de solda|cortadora|esmerilhadeira|furadeira|lixadeira|martelete|parafusadeira|politriz|retifica|serra |soprador|tupia|vibrador|chave de impacto|rompedor eletrico|martelo rompedor|desempenadeira (?:eletrica|(?:com|a) bateria)|gravador eletrico|misturador eletrico|plaina|policorte)/,
+  /^(aspirador|betoneira|bomba|compactador|compresss?or|cortador hidraulico|finca pino|gerador|guincho|lavadora|macarico|motor|maquina|talha |ventilador)/,
   /^(abafador|avental|bota |capacete|capuz|cinto|colete|luva|mascara|oculos|protetor|respirador|talabarte|trava.quedas|epi\b)/,
-  /andaime|escora|guarda.corpo|forcado |piso metalico|plataforma de trabalho|sapata|viga metalica/,
+  /andaime|escora|barrote|mao francesa|guarda.corpo|forcado |piso metalico|plataforma de trabalho|sapata|viga metalica/,
   /^(esquadro|estacao total|medidor|multimetro|nivel|paquimetro|prumo|regua|teodolito|trena|tripe)/,
-  /^(balde|caixa|carrinho|cavalete|cone|escada|extensao|luminaria|mangueira|peneira|refletor|rodo|tambor|vassoura)/,
+  /^(mangote|balde|caixa|carrinho|cavalete|cone|escada|extensao|luminaria|mangueira|peneira|refletor|rodo|tambor|vassoura)/,
 ];
 const missing = new Set([
   "",
   "nao informado",
   "nao informada",
+  "nao classificada",
   "sem grupo",
   "-",
   "—",
@@ -67,6 +68,9 @@ export function groupName(item) {
   const kind = norm(category);
   if (aliases.has(kind)) return categories[aliases.get(kind)];
   const name = norm(item.nome).trim();
+  if (item.stockCount && /^(suporte .*bandeja|protecoes de laje)/.test(name))
+    return categories[3];
+  if (/\b(a gasolina|a diesel|a combustao)\b/.test(name)) return categories[2];
   const idx = patterns.findIndex((pattern) => pattern.test(name));
   if (idx >= 0) return categories[idx];
   if (key.startsWith("ferramenta") || kind.startsWith("ferramenta"))
@@ -111,10 +115,19 @@ export function splitRows(rows, bySite) {
   for (const row of rows) {
     const label = bySite ? row.obra || "Não definida" : row.group;
     if (!sections.has(label))
-      sections.set(label, { label, rows: [], stock: 0, total: 0, known: true });
+      sections.set(label, {
+        label,
+        rows: [],
+        records: 0,
+        stock: 0,
+        total: 0,
+        known: true,
+      });
     const entry = sections.get(label);
     entry.rows.push(row);
+    entry.records += row.recordCount ?? 1;
     entry.total += row.total;
+    if (row.missingTotal) entry.missingTotal = true;
     entry.stock += row.inStock;
     entry.known &&= row.inventoryIsKnown;
   }
@@ -125,4 +138,28 @@ export function splitRows(rows, bySite) {
       (bySite ? 0 : order(a.label) - order(b.label)) ||
       compare(a.label, b.label),
   );
+}
+
+// The count sheet replaces legacy quantity rows only in the inventory tab.
+// Preserve individual IDs, including duplicate serials and untagged units.
+export function inventoryWithCounts(equipment, counts) {
+  const units = equipment.filter((item) => item.quantidade === undefined);
+  const lots = counts.map((row) => ({
+    id: row.id,
+    stockCount: true,
+    nome: row.product,
+    obra: row.jobs?.name || "Não definida",
+    jobId: row.job_id,
+    categoria: "Lote de estoque",
+    quantidade: row.total_quantity ?? row.counted_quantity,
+    missingTotal: row.total_quantity == null,
+    noEstoque: row.counted_quantity,
+    status: "Contado",
+    observacao:
+      row.total_quantity == null
+        ? "Total não informado. Quantidade contada: " +
+          number(row.counted_quantity)
+        : "",
+  }));
+  return [...units, ...lots];
 }
