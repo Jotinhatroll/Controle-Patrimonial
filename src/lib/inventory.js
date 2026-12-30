@@ -19,6 +19,10 @@ const patterns = [
   /^(esquadro|estacao total|medidor|multimetro|nivel|paquimetro|prumo|regua|teodolito|trena|tripe)/,
   /^(mangote|balde|caixa|carrinho|cavalete|cone|escada|extensao|luminaria|mangueira|peneira|refletor|rodo|tambor|vassoura)/,
 ];
+const hiddenCountGroups = new Set([
+  "Ferramentas manuais",
+  "Acessórios e utensílios",
+]);
 const missing = new Set([
   "",
   "nao informado",
@@ -62,12 +66,19 @@ export function displayName(value) {
 export function groupName(item) {
   const group = String(item.grupo ?? "").trim();
   const key = norm(group);
+  const name = norm(item.nome).trim();
+  // An electric wire puller is not a manual tool, even if the older
+  // classification used the generic manual group. Preserve custom groups.
+  if (
+    /^passa[ -]?fio\s+eletric[oa]\b/.test(name) &&
+    (missing.has(key) || generic.has(key) || aliases.get(key) === 0)
+  )
+    return categories[1];
   if (aliases.has(key)) return categories[aliases.get(key)];
   if (!missing.has(key) && !generic.has(key)) return displayName(group);
   const category = String(item.categoria ?? "").trim();
   const kind = norm(category);
   if (aliases.has(kind)) return categories[aliases.get(kind)];
-  const name = norm(item.nome).trim();
   if (item.stockCount && /^(suporte .*bandeja|protecoes de laje)/.test(name))
     return categories[4];
   if (/\b(a gasolina|a diesel|a combustao)\b/.test(name)) return categories[2];
@@ -79,6 +90,13 @@ export function groupName(item) {
     return categories[2];
   if (!missing.has(kind) && !generic.has(kind)) return displayName(category);
   return "Outros bens";
+}
+// Individually registered assets remain visible in their proper groups.
+// Bulk manual tools/accessories keep the existing visibility policy.
+export function isInventoryVisible(item) {
+  return (
+    item.quantidade === undefined || !hiddenCountGroups.has(groupName(item))
+  );
 }
 export const compare = new Intl.Collator("pt-BR", {
   numeric: true,

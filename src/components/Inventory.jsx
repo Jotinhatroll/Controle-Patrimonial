@@ -29,6 +29,7 @@ import {
   displayName,
   groupName,
   inventoryWithCounts,
+  isInventoryVisible,
   labels,
   metrics,
   number,
@@ -39,12 +40,6 @@ import { ArtworkDefs, GroupIcon, ProductIcon, pictures } from "./InventoryArt";
 import { hasSupabase, supabase } from "../supabase";
 import { fetchAll } from "../lib/data";
 import { EquipmentTable } from "./InventoryTables";
-
-const hiddenGroups = new Set([
-  "Ferramentas manuais",
-  "Acessórios e utensílios",
-]);
-const visibleCategories = categories.filter((name) => !hiddenGroups.has(name));
 
 const modes = [
   ["grupo", "Por grupo", Layers],
@@ -451,7 +446,7 @@ export default function Inventory({ items: equipment, onSelect, ...props }) {
       (counts === null
         ? equipment
         : inventoryWithCounts(equipment, counts)
-      ).filter((item) => !hiddenGroups.has(groupName(item))),
+      ).filter(isInventoryVisible),
     [equipment, counts],
   );
   const locations = useMemo(
@@ -644,7 +639,7 @@ function InventoryList({
     <div className="inv-ui">
       <ArtworkDefs />
       <datalist id="inventory-groups">
-        {[...new Set([...visibleCategories, ...groups])].map((name) => (
+        {[...new Set([...categories, ...groups])].map((name) => (
           <option key={name} value={name} />
         ))}
       </datalist>

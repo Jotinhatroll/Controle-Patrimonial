@@ -5,6 +5,7 @@ import {
   categories,
   groupName,
   inventoryWithCounts,
+  isInventoryVisible,
   metrics,
   splitRows,
 } from "../src/lib/inventory.js";
@@ -188,4 +189,52 @@ test("níveis a laser são elétricos e proteções de laje e suportes ficam com
       groupName({ nome, stockCount: true }),
       "Andaimes e escoramentos",
     );
+});
+
+test("patrimônios individuais de grupos antes ocultos aparecem sem liberar lotes excluídos", () => {
+  const individual = [
+    { id: "u1", nome: "Torno/morsa de bancada fixo" },
+    { id: "u2", nome: "Alicate hidráulico" },
+    { id: "u3", nome: "Mangote 5 x 45mm" },
+    { id: "u4", nome: "Mangote 5 x 45mm" },
+    { id: "u5", nome: "Passa fio elétrico", grupo: "Ferramentas manuais" },
+  ].map((item) =>
+    Object.freeze({ ...item, status: "Disponível", obra: "Obra A" }),
+  );
+  const counted = inventoryWithCounts(individual, [
+    {
+      id: "manual",
+      product: "Alicate",
+      total_quantity: 20,
+      counted_quantity: 17,
+    },
+    {
+      id: "acessorio",
+      product: "Mangote",
+      total_quantity: 6,
+      counted_quantity: 5,
+    },
+    {
+      id: "escora",
+      product: "Escora",
+      total_quantity: 10,
+      counted_quantity: 8,
+    },
+  ]);
+  const visible = counted.filter(isInventoryVisible);
+  assert.deepEqual(
+    visible.map((item) => item.id),
+    ["u1", "u2", "u3", "u4", "u5", "escora"],
+  );
+  assert.deepEqual(individual.map(groupName), [
+    categories[0],
+    categories[0],
+    categories[6],
+    categories[6],
+    categories[1],
+  ]);
+  assert.equal(groupName({ nome: "Passa-fio elétrico" }), categories[1]);
+  assert.equal(groupName({ nome: "Passa fio manual" }), categories[0]);
+  assert.equal(individual[4].grupo, "Ferramentas manuais");
+  assert.deepEqual(metrics(visible), [15, 13, 0, 0]);
 });
