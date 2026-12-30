@@ -49,6 +49,7 @@ import {
 import AuditItem from "./components/AuditItem.jsx";
 import { MovementTable } from "./components/InventoryTables.jsx";
 import Inventory from "./components/Inventory.jsx";
+import AssetPhoto from "./components/AssetPhoto.jsx";
 import { groupName, quantities } from "./lib/inventory.js";
 import OverviewDashboard from "./components/OverviewDashboard.jsx";
 import AssetAnalysis from "./components/AssetAnalysis.jsx";
@@ -2185,12 +2186,23 @@ function Workspace({ user, signOut }) {
                 <X />
               </button>
             </div>
-            {selected.imagem && (
-              <img
-                className="asset-photo"
-                src={selected.imagem}
-                alt={selected.nome}
+            {hasSupabase ? (
+              <AssetPhoto
+                key={selected.id}
+                client={supabase}
+                asset={selected}
+                canEdit={manage}
+                busy={busy}
+                runAction={runAction}
               />
+            ) : (
+              selected.imagem && (
+                <img
+                  className="asset-photo"
+                  src={selected.imagem}
+                  alt={selected.nome}
+                />
+              )
             )}
             <div className="detail-grid">
               <div>

@@ -416,3 +416,16 @@ input,select,textarea{max-width:100%}
 :where(button,input,select,textarea,a,[tabindex]):focus-visible{outline:2px solid var(--brand-primary);outline-offset:3px}
 .sidebar :where(button,a,[tabindex]):focus-visible{outline-color:#A1DBC0}
 .search:focus-within{border-color:var(--brand-primary);box-shadow:0 0 0 2px #2F785333}
+
+/* Registro fotográfico privado, na ficha de cada patrimônio. */
+.asset-photo-panel{border:1px solid #dce7e0;border-radius:12px;background:#f8faf9;padding:14px;margin:0 0 16px;display:grid;gap:10px}
+.asset-photo-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.asset-photo-heading h3{margin:0;color:var(--brand-primary,#123f38);font-size:14px}
+.asset-photo-panel small{color:#4e665b;font-size:12px}
+.asset-photo-panel .asset-photo{width:auto;max-width:100%;max-height:300px;margin:0 auto}
+.asset-photo-placeholder{text-align:center;color:#4e665b;padding:22px 8px;background:white;border:1px dashed #c7d7ce;border-radius:8px;margin:0}
+.asset-photo-actions{display:flex;gap:8px;flex-wrap:wrap}
+.asset-photo-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.asset-photo-success,.asset-photo-error{font-size:13px;margin:0;overflow-wrap:anywhere}
+.asset-photo-success{color:#226a41}.asset-photo-error{color:#a12525}
+@media(max-width:520px){.asset-photo-actions button{flex:1 1 45%}.asset-photo-panel{padding:11px}}

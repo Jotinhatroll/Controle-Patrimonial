@@ -23,6 +23,7 @@ test("o aplicativo completo renderiza a visão geral no modo demonstração", as
   try {
     server = await createServer({
       mode: "test",
+      optimizeDeps: { noDiscovery: true, include: [] },
       cacheDir,
       server: { middlewareMode: true },
       appType: "custom",
@@ -33,6 +34,46 @@ test("o aplicativo completo renderiza a visão geral no modo demonstração", as
     const html = renderToString(React.createElement(App));
     assert.match(html, /Cadastros gerais/);
     assert.match(html, /Manutenções/);
+  } finally {
+    if (server) await server.close();
+    rmSync(cacheDir, { recursive: true, force: true });
+  }
+});
+
+test("a ficha oferece galeria e câmera somente a perfis gestores", async () => {
+  const cacheDir = mkdtempSync(join(tmpdir(), "patrimonio-photo-"));
+  let server;
+  try {
+    server = await createServer({
+      mode: "test",
+      optimizeDeps: { noDiscovery: true, include: [] },
+      cacheDir,
+      server: { middlewareMode: true },
+      appType: "custom",
+    });
+    const { default: AssetPhoto } = await server.ssrLoadModule(
+      "/src/components/AssetPhoto.jsx",
+    );
+    const props = {
+      client: {},
+      asset: {
+        id: "00000000-0000-0000-0000-000000000001",
+        nome: "Equipamento de teste",
+      },
+      busy: false,
+      runAction: () => {},
+    };
+    const manager = renderToString(
+      React.createElement(AssetPhoto, { ...props, canEdit: true }),
+    );
+    assert.match(manager, /Adicionar foto/);
+    assert.match(manager, /Tirar foto/);
+    assert.match(manager, /capture="environment"/);
+    const reader = renderToString(
+      React.createElement(AssetPhoto, { ...props, canEdit: false }),
+    );
+    assert.match(reader, /Foto do patrimônio/);
+    assert.doesNotMatch(reader, /Adicionar foto|Tirar foto|type="file"/);
   } finally {
     if (server) await server.close();
     rmSync(cacheDir, { recursive: true, force: true });
